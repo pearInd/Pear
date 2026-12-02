@@ -15984,6 +15984,9 @@ function showSizeForm(opts) {
     /* ...and the gender the shopper had chosen (?pear_gender=), when none is chosen here. */
     const pg = new URLSearchParams(location.search).get("pear_gender");
     if ((pg === "men" || pg === "women") && !currentUserGender) setGender(pg);
+    /* ...else the gender saved on a returning shopper's profile (users.gender). */
+    const saved = PEAR_USER && PEAR_USER.gender === "male" ? "men" : PEAR_USER && PEAR_USER.gender === "female" ? "women" : null;
+    if (saved && !currentUserGender) setGender(saved);
   } catch {}
   try { calculateSize(); } catch {}
   setupConsentPanel();   // terms & accuracy consent - see COMPLIANCE above
@@ -16061,7 +16064,8 @@ async function persistMeasurementsIfLoggedIn(height, weight) {
     await fetch(`/api/users/${encodeURIComponent(getDeviceId())}`, {
       method:  "PATCH",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ height, weight }),
+      // gender: the switch's "men"/"women", or omitted - the server maps it (storedGender).
+      body:    JSON.stringify(currentUserGender ? { height, weight, gender: currentUserGender } : { height, weight }),
     });
     stampMeasurementsDate();
     if (PEAR_USER) {
@@ -16978,6 +16982,8 @@ function logSessionMeasurements(item, size) {
     // goToFitting() call site above); RAW, never formatSizeLabel(), for the
     // same reason.
     size:        size       || "-",   // calculated size
+    // The Screen 1 gender switch ("men"/"women"/null) - feeds the admin's gender split.
+    gender:      currentUserGender === "men" || currentUserGender === "women" ? currentUserGender : null,
     measurements,                    // ← object with ALL entered measurements
     ...measurements,                 // ← flat fields kept for the Sheets schema
   };

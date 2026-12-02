@@ -465,8 +465,28 @@ function storageUnavailable(res) {
   return true;
 }
 
+/* Shopper gender for the admin's distributions (pear-admin supabase_setup_v10.sql:
+   users.gender / sessions.gender, CHECK 'male' | 'female'). The room's switch speaks
+   "men" / "women" (currentUserGender in fitting-room/app.js); this maps it to the
+   stored vocabulary. Anything else - unset, "unisex", junk - is null ("not stated"). */
+function storedGender(v) {
+  const g = String(v == null ? "" : v).trim().toLowerCase();
+  if (g === "men" || g === "male") return "male";
+  if (g === "women" || g === "female") return "female";
+  return null;
+}
+
+/* A session must never be lost over the optional gender column: if the database
+   has not got it yet (migration not run), save the row without it. */
+const isMissingGenderColumn = (error) => /gender/i.test(error?.message || "");
+
 async function saveSessionLog(entry) {
-  const { error } = await supabase.from("sessions").insert([entry]);
+  let { error } = await supabase.from("sessions").insert([entry]);
+  if (error && "gender" in entry && isMissingGenderColumn(error)) {
+    console.warn("[sessions] sessions.gender is missing - saved without it (run pear-admin supabase_setup_v10.sql).");
+    const { gender, ...rest } = entry;
+    ({ error } = await supabase.from("sessions").insert([rest]));
+  }
   if (error) throw new Error(error.message);
   // Return approximate total count without a separate COUNT query.
   return null;
@@ -541,6 +561,7 @@ function publicUser(u) {
     // age is intentionally NOT surfaced - see updateUserMeasurements()'s note. A row
     // written by an older build may still hold one; nothing is entitled to read it.
     height: u.height, weight: u.weight,
+    gender: u.gender ?? null,
     created_at: u.created_at,
   };
 }
@@ -790,11 +811,18 @@ async function updateUserMeasurements(req, res) {
     if (!user) return res.status(404).json({ ok: false, error: "not_found" });
 
     const update = { height, weight };
+    // Optional: only a chosen gender is written, so clearing the switch never wipes a saved one.
+    const gender = storedGender(req.body?.gender);
+    if (gender) update.gender = gender;
 
-    const { error } = await supabase
+    let { error } = await supabase
       .from("users")
       .update(update)
       .eq("id", user.id);
+    if (error && "gender" in update && isMissingGenderColumn(error)) {
+      delete update.gender;
+      ({ error } = await supabase.from("users").update(update).eq("id", user.id));
+    }
     if (error) throw new Error(error.message);
 
     console.log(`[users] measurements updated for user ${user.id} (device "${deviceId}")`);
@@ -860,6 +888,7 @@ async function saveSession(req, res) {
     garment_type:  str(b.garmentType,  40),
     sleeve_type:   str(b.sleeveType,   40),
     pants_fit:     str(b.pantsFit,     40),
+    gender:        storedGender(pick(b.gender, m.gender)),
   };
 
   try {
