@@ -6955,10 +6955,14 @@ html.pear-store-theme body .terms-link-btn:not(#_) { text-decoration-color: rgba
 /* ── 4 · the accent as ink: the size answer and the required star ── */
 html.pear-store-theme body :is(.required, .size-display, .estimate-tag):not(#_) { color: var(--store-accent); }
 html.pear-store-theme body .size-display:not(#_) { background: none; -webkit-text-fill-color: currentColor; }
-/* the screen-change flood: a fade between two shades of the accent */
-html.pear-store-theme body .pear-transition__flood:not(#_) {
-  background: radial-gradient(circle at 50% 42%, var(--store-primary-light) 0%, var(--store-primary) 52%, var(--store-primary-deep) 100%);
-}
+/* the screen-change transition, in the store's own page colour (2026-12-02, the owner: "the
+   transition is odd - make it nicer, no red in it"). It was a red flood over a cream backdrop:
+   cream, then a full red screen, then the room. Now the backdrop and the flood are the store's
+   background (white) and the logo's glow is a soft neutral shadow, so the move to the room is
+   one calm white fade around the logo. Timing and the swap under the flood are unchanged. */
+html.pear-store-theme body .pear-transition__bg:not(#_) { background: var(--store-bg); }
+html.pear-store-theme body .pear-transition__flood:not(#_) { background: var(--store-bg); }
+html.pear-store-theme body .pear-transition__shape:not(#_) { filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .12)); }
 
 /* ── 5 · ONE COLOUR PER LINE OF TEXT ("the colour mix in the title looks broken") ── */
 html.pear-store-theme body .personal-title:not(#_),
