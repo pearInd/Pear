@@ -7012,3 +7012,55 @@ html.pear-store-theme { --lg2-clear-hover: var(--lg2-clear); --lg2-tint-hover: v
   }
 }
 
+
+/* ── 9 · YAIR'S NOTES ON THE FOX ROOM (2026-12-02) - four fixes, nothing else ──
+   (a) "the buttons look a bit AI" (the email-code screen): its two buttons lose the glass -
+       no fade, no glow, no glossy rim. "Verify" is one flat fill of the store's red, "send a
+       new code" a plain outline in the store's ink. Still round (the owner's rule, 2026-11-25).
+   (b) "white on white is hard to read" - the item card (NOW FITTING) and the size picker sit
+       on a light grey card with a hairline border, and each size is a white pill with a clear
+       outline, so both read against the white page. The chosen size stays black.
+   (c) "the recommended size should be in the middle" - its label and the letter are centred
+       (section 6 had started them at the reading edge with the rest of the form).
+   (d) "the ? is barely seen, hard to tell it is a button" - a solid dark disc with a white ?. */
+html.pear-store-theme body #btn-verify-otp:not(:disabled):not(#_) {
+  background: var(--store-primary);
+  color: var(--store-on-primary);
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.pear-store-theme body #btn-resend-otp:not(#_) {
+  background: transparent;
+  color: var(--store-text);
+  border: 1.5px solid var(--store-text);
+  box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.pear-store-theme body :is(#btn-verify-otp, #btn-resend-otp):not(#_)::before,
+html.pear-store-theme body :is(#btn-verify-otp, #btn-resend-otp):not(#_)::after { content: none; }
+
+html.pear-store-theme body :is(.active-garment, #pearSizeSelector):not(#_) {
+  background: #f4f4f4;
+  border: 1px solid rgba(var(--store-text-rgb), .14);
+  box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.pear-store-theme body .pear-sz-btn:not(.is-active):not(#_) {
+  background: #ffffff;
+  color: var(--store-text);
+  border: 1px solid rgba(var(--store-text-rgb), .32);
+  box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+html.pear-store-theme body :is(#resultLabel, #sizeResult):not(#_) { text-align: center !important; }
+
+html.pear-store-theme body #pearHelpBtn:not(#_) {
+  background: var(--store-text);
+  color: #ffffff;
+  border: 0;
+  box-shadow: 0 6px 16px -4px rgba(0, 0, 0, .35);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.pear-store-theme body #pearHelpBtn:not(#_)::before { content: none; }
