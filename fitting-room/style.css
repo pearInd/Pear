@@ -6955,14 +6955,59 @@ html.pear-store-theme body .terms-link-btn:not(#_) { text-decoration-color: rgba
 /* ── 4 · the accent as ink: the size answer and the required star ── */
 html.pear-store-theme body :is(.required, .size-display, .estimate-tag):not(#_) { color: var(--store-accent); }
 html.pear-store-theme body .size-display:not(#_) { background: none; -webkit-text-fill-color: currentColor; }
-/* the screen-change transition, in the store's own page colour (2026-12-02, the owner: "the
-   transition is odd - make it nicer, no red in it"). It was a red flood over a cream backdrop:
-   cream, then a full red screen, then the room. Now the backdrop and the flood are the store's
-   background (white) and the logo's glow is a soft neutral shadow, so the move to the room is
-   one calm white fade around the logo. Timing and the swap under the flood are unchanged. */
-html.pear-store-theme body .pear-transition__bg:not(#_) { background: var(--store-bg); }
-html.pear-store-theme body .pear-transition__flood:not(#_) { background: var(--store-bg); }
-html.pear-store-theme body .pear-transition__shape:not(#_) { filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .12)); }
+/* the screen-change transition, in the store's own page colour.
+   2026-12-02 (1): "the transition is odd - make it nicer, no red in it". It was a red flood over a
+   cream backdrop (cream, a full red screen, then the room); it became one white fade.
+   2026-12-02 (2), the owner and Yair on that white fade: "smoother, a different movement for the
+   logo, and add the red back". So, still no red flood:
+     · the page goes white and stays white while the screens swap under it (app.js swaps at 700ms),
+       then fades away over ~0.5s onto the room - one crossfade, no aperture;
+     · the logo rises softly into place out of a slight blur, holds, and lifts away as it fades
+       (no spin, no bounce);
+     · the red is a thin line under the logo that draws itself out from the centre, and a faint red
+       glow behind it.
+   Same 1.2s, same swap moment; the flood element is re-shaped into the line. */
+html.pear-store-theme body .pear-transition__bg:not(#_) {
+  background: radial-gradient(55% 40% at 50% 46%, rgba(var(--accent-rgb), .07), transparent 70%), var(--store-bg);
+}
+html.pear-store-theme body .pear-transition__shape:not(#_) { filter: none; }
+html.pear-store-theme body .pear-transition__flood:not(#_) {
+  position: absolute; inset: auto;
+  top: calc(50% + clamp(190px, 30vmin, 320px) * .72 + 18px);
+  width: min(150px, 40vw); height: 3px; border-radius: 3px;
+  background: var(--store-accent);
+  transform: scaleX(0); opacity: 0;
+}
+html.pear-store-theme body .pear-transition.is-playing .pear-transition__bg:not(#_) {
+  animation: storeTrBg 1.2s linear both;
+}
+html.pear-store-theme body .pear-transition.is-playing .pear-transition__shape:not(#_) {
+  animation: storeTrLogo 1.2s cubic-bezier(.22, 1, .36, 1) both;
+}
+html.pear-store-theme body .pear-transition.is-playing .pear-transition__flood:not(#_) {
+  animation: storeTrLine 1.2s cubic-bezier(.65, 0, .35, 1) both;
+}
+@keyframes storeTrBg {
+  0%   { opacity: 0; }
+  14%  { opacity: 1; }
+  66%  { opacity: 1; }   /* the swap (700ms) happens under full white, with a margin */
+  100% { opacity: 0; }   /* then one soft crossfade onto the room */
+}
+@keyframes storeTrLogo {
+  0%   { transform: translate3d(0, 22px, 0) scale(.94); opacity: 0; filter: blur(8px); }
+  36%  { transform: translate3d(0, 0, 0) scale(1); opacity: 1; filter: blur(0); }
+  56%  { transform: translate3d(0, 0, 0) scale(1); opacity: 1; filter: blur(0); }
+  80%  { transform: translate3d(0, -14px, 0) scale(1.02); opacity: 0; filter: blur(4px); }
+  100% { transform: translate3d(0, -14px, 0) scale(1.02); opacity: 0; filter: blur(4px); }
+}
+@keyframes storeTrLine {
+  0%   { transform: scaleX(0); opacity: 1; }
+  18%  { transform: scaleX(0); opacity: 1; }
+  50%  { transform: scaleX(1); opacity: 1; }
+  60%  { transform: scaleX(1); opacity: 1; }
+  78%  { transform: scaleX(1); opacity: 0; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
 
 /* ── 5 · ONE COLOUR PER LINE OF TEXT ("the colour mix in the title looks broken") ── */
 html.pear-store-theme body .personal-title:not(#_),
