@@ -25,6 +25,9 @@ const PAGE_CACHE = process.env.RIG_PAGE_CACHE || "/private/tmp/pear-rig-pages";
 /* --hw=<cm>,<kg>: the height and weight typed on the size screen (default 178,74) - the recommended size the --size= delta is
    measured from (getSizeDelta). */
 const HW = ((flags.find((f) => f.startsWith("--hw=")) || "").slice(5) || "178,74").split(",").map((x) => x.trim());
+/* --room-params=<a=1&b=2>: added to the room's address the widget opens - a room switch for an A/B arm (e.g. rear_tone=0,
+   2026-11-26). The widget and the room are the deployed ones; only the iframe's address gets the extra parameters. */
+const ROOM_PARAMS = (flags.find((f) => f.startsWith("--room-params=")) || "").slice(14) || "";
 /* --synthetic=<spec.json>: {title, images[], sizes[]} - when the store blocks its product pages (FOX answered 429 on every
    /products/* path for hours on 2026-11-01), the rig serves a minimal product page at the product's own address: the real
    photos from the store's CDN as JSON-LD Product.image (a DECLARED source for the widget), a size picker and a Shopify
@@ -50,6 +53,15 @@ const browser = await chromium.launch({
     "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--window-size=1280,900"],
 });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["camera"] });
+if (ROOM_PARAMS) await context.addInitScript((extra) => {
+  const fix = (v) => { try { const u = new URL(String(v), location.href);
+    if (u.host === "app.pear-ai.io" && u.pathname.startsWith("/fitting-room/")) { for (const [k, x] of new URLSearchParams(extra)) u.searchParams.set(k, x); return u.href; } } catch (_) {}
+    return v; };
+  const d = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "src");
+  Object.defineProperty(HTMLIFrameElement.prototype, "src", { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, fix(v)); } });
+  const sa = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (n, v) { return sa.call(this, n, this instanceof HTMLIFrameElement && String(n).toLowerCase() === "src" ? fix(v) : v); };
+}, ROOM_PARAMS);
 const clipBytes = readFileSync(clip);
 if (ROOM_DIR) {
   const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", png: "image/png", svg: "image/svg+xml", json: "application/json" };
@@ -237,7 +249,7 @@ const pre = await room.evaluate(() => {
   return { camFrames: window.__rig.camFrames, webcam: w ? [w.videoWidth, w.videoHeight, w.readyState] : null, facts: window.__rig.facts,
     capture: !document.getElementById("captureBtn").disabled };
 });
-log("preview", JSON.stringify(pre));
+log("preview", JSON.stringify(pre)); log("room url params", JSON.stringify([...new URL(room.url()).searchParams.keys()].filter((k) => !/^garment_/.test(k))), "rear_tone=", new URL(room.url()).searchParams.get("rear_tone"));
 writeFileSync(`${out}/preview.json`, JSON.stringify({ pre, prompts, boxes: [...boxes.values()] }, null, 1));
 await page.screenshot({ path: `${out}/preview.png` });
 const sizesOffered = await room.evaluate(() => [...document.querySelectorAll(".pear-sz-btn")].map((b) => b.dataset.sz + (/active|is-on|selected|chosen|recommended/.test(b.className) ? "*" : "")));

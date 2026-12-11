@@ -1,0 +1,106 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>התקנת PEAR לבדיקה ב-FOX</title>
+<style>
+/* layout: one reading column, numbered steps (a real sequence), checklist table */
+:root{--bg:#f8faf6;--fg:#17201a;--mute:#556158;--line:#d5ddd2;--accent:#3f6b1f;--code:#eaf0e5;
+  --body:Heebo,Arial,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121712;--fg:#e6ede4;--mute:#a3b0a4;--line:#303a31;--accent:#a6d17c;--code:#1d251e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121712;--fg:#e6ede4;--mute:#a3b0a4;--line:#303a31;--accent:#a6d17c;--code:#1d251e;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.7 var(--body);margin:0;
+  padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:720px;margin:0 auto}
+h1{font-size:28px;line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h2{font-size:19px;color:var(--accent);margin:36px 0 8px;border-top:1px solid var(--line);padding-top:20px}
+.lead,.note{color:var(--mute)}
+li{margin:6px 0}
+pre{direction:ltr;text-align:left;background:var(--code);border:1px solid var(--line);border-radius:6px;padding:14px;overflow-x:auto;font:13px/1.6 var(--mono);margin:8px 0}
+code{font-family:var(--mono);font-size:.9em;direction:ltr;unicode-bidi:isolate}
+button{font:inherit;font-size:14px;background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:4px 14px;cursor:pointer}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right;vertical-align:top}
+</style>
+<main dir="rtl" lang="he">
+<h1>התקנת המדידה הווירטואלית של PEAR לבדיקה</h1>
+<p class="lead">לצוות הטכני של FOX. ההתקנה נעשית בעותק של התבנית שלא מפורסם לקהל, כך שהקונים לא רואים שום שינוי.</p>
+
+<h2>מה זה</h2>
+<p>בעמוד מוצר מופיע כפתור "מדוד וירטואלית". לחיצה עליו פותחת חלון עם חדר מדידה, שבו הבגד מוצג על המשתמש בווידאו מהמצלמה. כל מדידה נמשכת כמה שניות. ההתקנה היא קטע קוד אחד בתבנית, ולא צריך להוסיף כפתור לכל מוצר.</p>
+
+<h2>שלבי ההתקנה</h2>
+<ol>
+<li>ב-Shopify Admin נכנסים ל-<code>Online Store → Themes</code> ומשכפלים את התבנית הפעילה (<code>Duplicate</code>).</li>
+<li>בעותק בוחרים <code>Edit code</code> ופותחים את <code>layout/theme.liquid</code>.</li>
+<li>מדביקים את הקוד הבא ממש לפני <code>&lt;/body&gt;</code>, ושומרים.</li>
+<li>לוחצים <code>Preview</code> על העותק ופותחים עמוד של בגד.</li>
+<li><strong>לא לוחצים Publish.</strong></li>
+</ol>
+<pre id="snippet">{% if request.page_type == 'product' %}
+&lt;style&gt;
+  /* מציג רק את הכפתור של המוצר הראשי, לא ליד מוצרים מומלצים */
+  .pear-widget-btn:not(form.product__form .pear-widget-btn) { display: none !important; }
+&lt;/style&gt;
+&lt;script src="https://app.pear-ai.io/widget/pear-widget.js"
+        data-pear-key="FOX-PREVIEW" async&gt;&lt;/script&gt;
+{% endif %}</pre>
+<button type="button" id="copy">העתקת הקוד</button>
+<p class="note">את <code>FOX-PREVIEW</code> נחליף במפתח קבוע לפני פיילוט. הכלל בעיצוב מניח שטופס המוצר הראשי מסומן ב-<code>form.product__form</code>. אם בתבנית שלכם זה שונה, עדכנו אותנו.</p>
+
+<h2>אם האתר מגביל תוכן או מצלמה</h2>
+<ul>
+<li>אם מוגדרת מדיניות CSP: להתיר את <code>https://app.pear-ai.io</code> ב-<code>script-src</code>, ב-<code>frame-src</code> וב-<code>connect-src</code>, ולוודא שסגנון שהסקריפט מוסיף לא נחסם.</li>
+<li>אם נשלחת כותרת <code>Permissions-Policy</code>: להתיר <code>camera</code> ל-<code>https://app.pear-ai.io</code>.</li>
+</ul>
+
+<h2>לפני שמתחילים לבדוק</h2>
+<ul>
+<li>המדידה אמיתית: הווידאו מהמצלמה נשלח לעיבוד אצל ספק חיצוני, ותמונות המוצר מעובדות בשירות בינה מלאכותית.</li>
+<li>בכניסה הראשונה נדרשת הרשמה עם שם ואימייל וקוד אימות, ומוזנים נתוני מידות. חלק מהנתונים נשמרים אצלנו.</li>
+<li>בודקים רק אנשי צוות שיודעים את זה והסכימו. את קישור התצוגה המקדימה שולחים רק להם.</li>
+<li>כל מדידה צורכת משאבים, אז תאמו איתנו מראש את מספר הבודקים וההיקף.</li>
+<li>התצוגה המקדימה עובדת מול הסל והמוצרים של החנות. אל תשלימו הזמנה אמיתית בלי תיאום.</li>
+</ul>
+
+<h2>מה לבדוק</h2>
+<div class="scroll"><table>
+<tr><th>בדיקה</th><th>מה אמור לקרות</th></tr>
+<tr><td>עמוד בגד</td><td>כפתור אחד, ליד "הוסף לסל" של המוצר הראשי</td></tr>
+<tr><td>פתיחה וסגירה</td><td>חלון המדידה נפתח ונסגר, והעמוד ממשיך לעבוד</td></tr>
+<tr><td>מצלמה</td><td>הדפדפן מבקש הרשאה, והתמונה מופיעה</td></tr>
+<tr><td>מדידה מלפנים ומאחור</td><td>הבגד הנכון מוצג. מסתובבים לאט ובודקים את שני הצדדים</td></tr>
+<tr><td>חולצה, מכנסיים ומוצר ילדים</td><td>הבגד והמלצת המידה מתאימים למוצר</td></tr>
+<tr><td>הוספה לסל</td><td>המוצר והמידה הנכונים נכנסים לסל</td></tr>
+<tr><td>מחשב, אייפון ואנדרואיד</td><td>הכול נראה ועובד</td></tr>
+<tr><td>מוצר שאינו בגד</td><td>הכפתור יופיע גם שם. צריך להגדיר יחד אילו קטגוריות לכלול</td></tr>
+</table></div>
+
+<h2>מגבלות ידועות בשלב הבדיקה</h2>
+<ul>
+<li>חצאיות עלולות להופיע כמו מכנסיים.</li>
+<li>החלפת מידה עשויה לא לשנות באופן נראה את הבגד בווידאו. התמונה לא מדגימה איך כל מידה יושבת.</li>
+<li>לפעמים מדידה נכשלת או שתצוגת הגב לא מדויקת.</li>
+<li>הפתיחה הראשונה של מוצר עלולה להיות איטית יותר.</li>
+</ul>
+
+<h2>מה נשמח לקבל מכם</h2>
+<ul>
+<li>איש קשר טכני.</li>
+<li>איך סוגי המוצרים מסומנים אצלכם, כדי להציג את הכפתור רק בביגוד.</li>
+<li>אישור שטבלאות המידות שאספנו נכונות, ועדכון כשהן משתנות. את הטבלאות אנחנו קולטים, ואין צורך להתקין בשביל זה שום דבר.</li>
+<li>עבור כל תקלה: קישור למוצר, סוג המכשיר, השעה וצילום מסך.</li>
+</ul>
+
+<h2>לפני חשיפה לקונים</h2>
+<p>פרסום לקהל הוא שלב נפרד. לפניו מסכמים יחד פרטיות ואבטחת מידע (כולל קטינים), מפתח חנות, היקף שימוש ותמיכה.</p>
+<p><strong>להסרה:</strong> מוחקים את קטע הקוד מהעותק, או מוחקים את העותק.</p>
+</main>
+<script>
+document.getElementById('copy').addEventListener('click', function () {
+  var el = document.getElementById('snippet'), b = this;
+  function select(){ var r=document.createRange(); r.selectNodeContents(el); var s=getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent='הקוד מסומן, העתיקו ידנית'; }
+  if (!navigator.clipboard) return select();
+  navigator.clipboard.writeText(el.textContent).then(function(){ b.textContent='הועתק'; }, select);
+});
+</script>
