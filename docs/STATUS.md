@@ -4,7 +4,9 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
-_Last updated: 2026-11-25 (evening) · the picture's receive buffer is **150ms instead of 80** on main, for the jumps during a turn (CLAUDE.md §7.32); a local browser check confirms it applies (frames held 60 -> 129ms), unit + visual 40/40 green. **Not measured on the engine** - your next session is the check; 0.08 is the way back. §7.31 (fresh pose model per measurement) is on main (6954b3e)._
+_Last updated: 2026-12-22 · **Brand keys, allowed domains and usage counting** (CLAUDE.md §7.36) on branch `claude/project-thread-itawfw` in Pear and in pear-admin; previews only, nothing on main. Default mode is "log": it counts and logs, it blocks nobody. Not live until you run the SQL and set the secret (below)._
+
+_Earlier: 2026-11-25 (evening) · the picture's receive buffer is **150ms instead of 80** on main, for the jumps during a turn (CLAUDE.md §7.32); a local browser check confirms it applies (frames held 60 -> 129ms), unit + visual 40/40 green. **Not measured on the engine** - your next session is the check; 0.08 is the way back. §7.31 (fresh pose model per measurement) is on main (6954b3e)._
 
 _Update 2026-11-26 (night) · side triangle cuts (V-neck): the back-view wording names the garment as the front does (CLAUDE.md §7.35), TEST sessions only. The owner asked to ship it after shelving it earlier. Needs the Worker deployed BEFORE the push. Not yet measured on the engine. Length: no change made._
 
@@ -42,6 +44,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 
 | Workstream | Stage | Where |
 |---|---|---|
+| Brand keys, domains, usage | in progress - built and tested, waiting on your steps | branch `claude/project-thread-itawfw` (both repos) |
 | Children's sizing (kids/adult guard) | done (core); follow-ups open | main |
 | Other colours when the size is sold out (FOX) | merged to main 2026-11-26 on your "מזג", inside [PR #10](https://github.com/pearInd/Pear/pull/10) (the combined branch you tested carried this branch up to `5551984`); no Worker deploy needed (no `lib/` change). CLAUDE.md §7.33 | main |
 | Suggested size when no exact size fits (183/73 "no size" report) | merged ([PR #2](https://github.com/pearInd/Pear/pull/2), `d69562d`); follow-up [PR #3](https://github.com/pearInd/Pear/pull/3) (152/77 -> M; everyone between S and XXL gets a size); PR #4 (smaller than S -> suggested S); then a `wrangler deploy` | main + branch |
@@ -64,6 +67,14 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 | Store colour themes (FOX: red/white/black, flat, text by reading direction) | merged to main 2026-11-26 on your "מזג" ([PR #10](https://github.com/pearInd/Pear/pull/10)); Vercel only, no Worker deploy. **FOX's embed must add `data-pear-theme="fox"`** - without it the room is PEAR's default. 2026-11-25/26, theme only: the "verified" check, the green step line, every arrow and all hover effects removed, gender switch centred; the page is the clean white cut you chose (one 10% accent wash at the top corner). The branch also carries the similar-items work (`claude/project-thread-17ltt0`, 5551984) so one preview script shows both | main |
 
 ## Waiting on you (manual steps)
+
+**Brand keys (2026-12-22), in this order:**
+- [ ] Run `archive/supabase_setup_v17.sql` in the APP Supabase project (additive: two tables, one function).
+- [ ] Set `BRAND_TOKEN_SECRET` (32+ random characters) on the Pear Vercel project; leave `BRAND_ENFORCE` unset (= log).
+- [ ] Approve merging the branch in both repos, then create a brand with its domains for every store that runs the widget - and for PEAR's own demo pages.
+- [ ] After a few days of `[brand] log: ... would be refused` lines with no real store in them: `BRAND_ENFORCE=on`.
+- [ ] Decide about pear-admin's own `/api/realtime-token`, `/api/tryon` and `/api/classify-images`: old copies with no brand guard.
+
 
 - [x] **The new render-engine key in Vercel (2026-11-24)** — updated by you at 17:12 (Production + Preview); live with 9c4769a.
 - [x] **The 8-second measurement (CLAUDE.md §7.27)** — on main 9c4769a and live. Still to see on a real session: the render holding 5-8s.

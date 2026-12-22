@@ -89,6 +89,38 @@ const PEAR_BUILD = (() => {
 })();
 console.log("[PEAR] fitting-room build", PEAR_BUILD, "- app.js?v=" + PEAR_BUILD);
 
+/* ── THE BRAND TOKEN (2026-12-22, lib/brands.js on the server) ─────────────────────────────
+   Says which store this session belongs to. The widget asks for it on the store's own page and
+   hands it over as ?brand_token= (or by message, when it lands after the room opened); every call
+   that costs money carries it as X-Pear-Brand. Those calls go through brandFetch(). It is a plain
+   fetch() until the server answers 401 - no token yet, or one that ran out during a long visit
+   (only when BRAND_ENFORCE=on) - and then it asks the store page for a fresh one, waits at most
+   BRAND_RENEW_WAIT_MS, and tries that call once more. */
+const BRAND_RENEW_WAIT_MS = 3000;
+let brandToken = new URLSearchParams(location.search).get("brand_token") || "";
+const brandWaiters = new Set();
+window.addEventListener("message", (e) => {
+  if (e.source !== window.parent || !e.data || e.data.type !== "PEAR_BRAND_TOKEN") return;
+  if (typeof e.data.token !== "string" || !e.data.token) return;
+  brandToken = e.data.token;
+  for (const wake of [...brandWaiters]) wake(true);
+});
+function renewBrandToken() {
+  if (window.parent === window) return Promise.resolve(false);   // opened directly - nobody to ask
+  return new Promise((resolve) => {
+    const finish = (ok) => { clearTimeout(timer); brandWaiters.delete(finish); resolve(ok); };
+    const timer = setTimeout(() => finish(false), BRAND_RENEW_WAIT_MS);
+    brandWaiters.add(finish);
+    window.parent.postMessage({ type: "PEAR_BRAND_TOKEN_REQUEST" }, "*");
+  });
+}
+async function brandFetch(url, init = {}) {
+  const send = () => fetch(url, brandToken ? { ...init, headers: { ...init.headers, "X-Pear-Brand": brandToken } } : init);
+  const resp = await send();
+  if (resp.status !== 401) return resp;
+  return (await renewBrandToken()) ? send() : resp;
+}
+
 const DEMO_FLAG = new URLSearchParams(location.search).get("demo") === "1";
 
 /* ── Public demo-widget one-time gate (opt-in, isolated from the main app) ───
@@ -2758,7 +2790,7 @@ function setupPhotoEstimate() {
       const image = await photoToJpegDataUrl(source);
       const body = { image, gender: currentUserGender || null };
       PHOTO_ESTIMATE_FIELDS.forEach((id) => { body[id] = known(id); });
-      const resp = await fetch(`${location.origin}/api/body-estimate`, {
+      const resp = await brandFetch(`${location.origin}/api/body-estimate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -3055,7 +3087,7 @@ async function runPhotoFit(source) {
       });
     }
     if (!garments.length) throw new Error("no garment image");
-    const resp = await fetch(`${location.origin}/api/photo-tryon`, {
+    const resp = await brandFetch(`${location.origin}/api/photo-tryon`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person, garments }),
@@ -4010,7 +4042,7 @@ async function classifyGarmentViaLLM(title) {
   if (_categoryLLMCache.has(key)) return _categoryLLMCache.get(key);
   let verdict = null;
   try {
-    const resp = await fetch(`${location.origin}/api/classify-garment`, {
+    const resp = await brandFetch(`${location.origin}/api/classify-garment`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: key }),
@@ -4064,7 +4096,7 @@ async function fetchGarmentCategory(imageUrl) {
   let verdict = null;
   try {
     const resp = await Promise.race([
-      fetch(`${location.origin}/api/garment-category?image_url=${encodeURIComponent(url)}`),
+      brandFetch(`${location.origin}/api/garment-category?image_url=${encodeURIComponent(url)}`),
       new Promise((resolve) => setTimeout(() => resolve(null), GARMENT_CATEGORY_TIMEOUT_MS)),
     ]);
     if (resp && resp.ok) {
@@ -6490,7 +6522,7 @@ async function mintEphemeralToken() {
   console.log("[PEAR] mintEphemeralToken() - POST", TOKEN_ENDPOINT);
   let resp;
   try {
-    resp = await fetch(TOKEN_ENDPOINT, {
+    resp = await brandFetch(TOKEN_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
     });
@@ -8710,7 +8742,7 @@ function referenceBackBand(url) {
   const job = (async () => {
     try {
       const q = `image_url=${encodeURIComponent(url)}&region=${hint.region}&v=4`;
-      const r = await fetch(`${location.origin}/api/garment-box?${q}`,
+      const r = await (typeof brandFetch === "function" ? brandFetch : fetch)(`${location.origin}/api/garment-box?${q}`,
         typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(REF_BAND_FETCH_MS) } : {});
       if (!r.ok) { _refBandJobs.delete(key); refMaskNote({ did: "whole", why: "http-" + r.status, ...(hint.side ? { side: hint.side } : {}) }); return null; }
       const j = await r.json();
@@ -9186,7 +9218,7 @@ function readGarmentFit(item) {
     let why = "none";
     for (let n = 0; n < photos.length; n++) {
       try {
-        const r = await fetch(`${location.origin}/api/garment-fit?image_url=${encodeURIComponent(photos[n])}&v=1`,
+        const r = await (typeof brandFetch === "function" ? brandFetch : fetch)(`${location.origin}/api/garment-fit?image_url=${encodeURIComponent(photos[n])}&v=1`,
           typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(FIT_READ_FETCH_MS) } : {});
         if (!r.ok) { why = "http-" + r.status; continue; }
         const j = await r.json();
@@ -13305,7 +13337,7 @@ function lookGarmentBand(url, region) {
   if (_lookBandJobs.has(key)) return _lookBandJobs.get(key);
   const job = (async () => {
     try {
-      const r = await fetch(`${location.origin}/api/garment-box?image_url=${encodeURIComponent(url)}&region=${reg}&v=4`,
+      const r = await (typeof brandFetch === "function" ? brandFetch : fetch)(`${location.origin}/api/garment-box?image_url=${encodeURIComponent(url)}&region=${reg}&v=4`,
         typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(LOOK_BAND_TIMEOUT_MS) } : {});
       if (!r.ok) { _lookBandJobs.delete(key); return null; }
       const j = await r.json();

@@ -1594,6 +1594,7 @@ same commit. Whichever is wrong is the one that wins.
 | Size-chart sanity clamps (cm) | `lib/sizing.js: SIZE_CHART_CLAMPS` (the reader, per column) ↔ `lib/sizing.js: STORE_CHART_CLAMPS` (the overlay) ↔ `lib/store-size-charts.js: STORE_CHART_CLAMPS` (stored charts, re-applied per read) ↔ `scanner/size-chart-reader.src.js: SIZE_CHART_CLAMPS` (the scanner's reader) |
 | Size-token plausibility (`isPlausibleSizeToken`, `SIZE_TOKEN_ALPHA_RE`) | `pear-widget.js` (the size-list scrape; copied into the generated scanner parser) ↔ `lib/sizing.js` (the chart reader) |
 | Store host key (`store_size_charts.store_domain`) | `canonicalStoreHost` in `pear-widget.js` ↔ `app.js` ↔ `lib/store-size-charts.js` ↔ `scanner/size-charts.js` — **four** copies |
+| Brand domains and the limit's kinds (`normalizeDomain`, `LIMIT_KINDS`) | `lib/brands.js` here ↔ `lib/brands.js` in **pear-admin** |
 | Size-guide reader, two runtimes | `lib/sizing.js`'s grid reader (the live widget chart) ↔ `scanner/size-chart-reader.src.js` → **generated** `scanner/size-chart-parser.js` (stored charts; `npm run sync:size-chart-parser`) - `size-chart-parser-sync` §3 runs one fixture set through both |
 | Centimetre/inch unit regexes (`SIZE_CHART_CM_RE`, `SIZE_CHART_IN_RE`, `SIZE_CHART_DECLARED_IN_RE`) | `pear-widget.js` (caption tier + the inches/cm twin) ↔ `scanner/size-chart-reader.src.js` ↔ `lib/sizing.js` (cell/header tier) - `size-chart-shared-fixes` §0 |
 | The page's grid finder (`sizeChartGrid` incl. ARIA div-grids, `sizeChartTables` twin collapse, `sizeChartIsGridEl`) | `pear-widget.js` (the live collector) ↔ `scanner/size-chart-reader.src.js` (the scanner) - `size-chart-shared-fixes` §0 asserts the same text |
@@ -2450,6 +2451,24 @@ The owner: length consistent, and no triangle cuts at the sides ("like in the V-
   The garment boxes make the two references agree within about 1% (read off the store photos), so no reference change was made.
   The rear mask used the box's edge there (`hem: "box"`, white on light), ~1% of the model's striped shorts left under the hem.
 - **The check:** a TEST session on the V-neck with a turn - the side slit, and the length front/back. Worse: revert.
+
+### 7.36 Brand keys, allowed domains and usage counting (2026-12-22, server + plumbing; nothing the shopper sees)
+The costly routes answered anyone: the CORS lock always passes (the room calls its own host) and `data-pear-key` was never checked.
+- **The flow (`lib/brands.js`, its header has the whole of it):** the widget asks `POST /api/brand-session` from the STORE's page
+  (the browser's Origin is what is checked) -> a signed pass, ~30 minutes -> `?brand_token=` on the room's URL -> `X-Pear-Brand` on
+  every costly call. **In the room a costly call goes through `brandFetch()`, never `fetch()`** (`(typeof brandFetch === "function" ?
+  brandFetch : fetch)` inside blocks the suites slice, §2.7); a new costly route takes `brands.guard("<kind>")` after its limiter, and a
+  kind gets a label in pear-admin's `USAGE_KINDS`. `brands` §5.4 and §7.6 hold both lists.
+- **`BRAND_ENFORCE` = off | log | on, default log:** log counts and logs beside the call and can never block or delay it. "on" refuses a
+  missing/expired pass (401), an inactive brand (403) and a used-up month (429) - and still refuses NOBODY when it cannot check
+  (no `BRAND_TOKEN_SECRET` of 32+ characters, no tables, a slow database): §2.5. Tables: `archive/supabase_setup_v17.sql`.
+- **The monthly limit counts try-ons only** (live_session + photo_tryon, UTC month); classifier calls are counted and shown.
+- **Keys:** only `pk_...` is a brand key. "", "STORE_KEY", "TEST" and the like are matched by the page's domain, so embeds in the field
+  work unchanged once their brand exists; a wrong `pk_` is refused. No store page (a direct /fitting-room/ link, `scripts/rig`,
+  `scanner/pregen-backs.js`) has no pass: fine in log, refused in "on".
+- **frame-ancestors:** a room opened with a valid pass may be framed by that brand's domains only; otherwise `*`, as before.
+- **What it is not:** a script outside a browser can write any Origin. The limits bound that, not this.
+- Managed from pear-admin (its `lib/brands.js`; `normalizeDomain` and `LIMIT_KINDS` are in lockstep). No Worker deploy.
 
 ---
 
