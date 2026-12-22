@@ -412,6 +412,9 @@ function mountTokenRoute(p) {
 }
 
 app.post("/api/brand-session", brandSessionLimiter, brands.session);
+/* The code e-mail costs a send, so it needs a store's pass too. Here and not on the route: that
+   block runs standalone in otp-single-verification (CLAUDE.md §2.6). */
+app.use("/api/send-otp", brands.guard("otp", { count: false }));
 
 mountTokenRoute("/api/realtime-token");
 mountTokenRoute("/api/tryon");
@@ -3349,6 +3352,19 @@ app.all("/api/*", (req, res) => {
   // it impossible to tell an unmatched API route from a client-side failure.
   console.warn(`[api] 404 - no route matched: ${req.method} ${req.originalUrl}`);
   res.status(404).json({ error: "not_found", message: `No API route for ${req.method} ${req.path}` });
+});
+
+/* BRAND_ENFORCE=on: the page opens only with a store's valid pass (lib/brands.js page()). The
+   support view is behind its own secret; its costly calls still need a pass.
+   On the whole directory, not on the route below: the static hosting further down also finds
+   index.html under other spellings (//index.html, %69ndex.html, /index). Only a request for one
+   of the page's files goes past it. */
+const ROOM_ASSET = /\.(m?js|css|svg|png|jpe?g|webp|gif|ico|mp4|wasm)$/i;
+app.use("/fitting-room", (req, res, next) => {
+  let file = "";
+  try { file = decodeURIComponent(req.path); } catch { /* not a file of ours */ }
+  if (ROOM_ASSET.test(file) || isDebugToken(req.query.pear_debug)) return next();
+  return brands.page(req, res, next);
 });
 
 /* ── Public roots: the shipped build, or the source ─────────────────────────

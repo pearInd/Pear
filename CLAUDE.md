@@ -2460,13 +2460,21 @@ The costly routes answered anyone: the CORS lock always passes (the room calls i
   brandFetch : fetch)` inside blocks the suites slice, §2.7); a new costly route takes `brands.guard("<kind>")` after its limiter, and a
   kind gets a label in pear-admin's `USAGE_KINDS`. `brands` §5.4 and §7.6 hold both lists.
 - **`BRAND_ENFORCE` = off | log | on, default log:** log counts and logs beside the call and can never block or delay it. "on" refuses a
-  missing/expired pass (401), an inactive brand (403) and a used-up month (429) - and still refuses NOBODY when it cannot check
-  (no `BRAND_TOKEN_SECRET` of 32+ characters, no tables, a slow database): §2.5. Tables: `archive/supabase_setup_v17.sql`.
+  missing/expired pass (401), an inactive brand (403), a used-up month (429) and a server with no secret (503). Tables:
+  `archive/supabase_setup_v17.sql`.
+- **"on" IS CLOSED (the owner, 2026-12-22: "no way in except with a key"):** (1) only a `pk_` key on one of its brand's domains gets a pass -
+  "", "STORE_KEY" and "TEST" get nothing, even on the store's own page; (2) `/fitting-room` in every spelling answers the closed page
+  without a valid `?brand_token=` (the static hosting served the page at `//index.html` and `/index` - the gate sits on the directory);
+  (3) `/api/send-otp` needs the pass too, uncounted; (4) the widget takes its button away when the server refuses with
+  `enforced: true`, and a press before the pass landed waits for it (at most 4s). **An outage of ours:** a pass already signed works,
+  the last brand list is used for an hour, new passes need the database - so a paused Supabase closes the room on every store
+  within about half an hour.
+- **The flight recorder with a real key:** `data-pear-trace="1"` on the embed (key "TEST" is refused in "on"); the rig takes `PEAR_BRAND_KEY`.
 - **The monthly limit counts try-ons only** (live_session + photo_tryon, UTC month); classifier calls are counted and shown.
-- **Keys:** only `pk_...` is a brand key. "", "STORE_KEY", "TEST" and the like are matched by the page's domain, so embeds in the field
-  work unchanged once their brand exists; a wrong `pk_` is refused. No store page (a direct /fitting-room/ link, `scripts/rig`,
-  `scanner/pregen-backs.js`) has no pass: fine in log, refused in "on".
-- **frame-ancestors:** a room opened with a valid pass may be framed by that brand's domains only; otherwise `*`, as before.
+- No store page (a direct /fitting-room/ link, `scanner/pregen-backs.js`) has no pass: fine in log, refused in "on".
+- **frame-ancestors:** a room opened with a valid pass may be framed by that brand's domains only; otherwise `*`.
+- **Old deployments keep their old code and the production secrets**, at their own `*.vercel.app` address: closed by Vercel Authentication on
+  the project (custom domains stay open), not by this code.
 - **What it is not:** a script outside a browser can write any Origin. The limits bound that, not this.
 - Managed from pear-admin (its `lib/brands.js`; `normalizeDomain` and `LIMIT_KINDS` are in lockstep). No Worker deploy.
 

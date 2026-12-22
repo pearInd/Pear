@@ -4,7 +4,7 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
-_Last updated: 2026-12-22 · **Brand keys, allowed domains and usage counting** (CLAUDE.md §7.36) on branch `claude/project-thread-itawfw` in Pear and in pear-admin; previews only, nothing on main. Default mode is "log": it counts and logs, it blocks nobody. Not live until you run the SQL and set the secret (below)._
+_Last updated: 2026-12-22 · **Only a store with a key** (CLAUDE.md §7.36): `BRAND_ENFORCE=on` closes the room, the costly calls and the code e-mail to everyone without a brand key; only FOX has one._
 
 _Earlier: 2026-11-25 (evening) · the picture's receive buffer is **150ms instead of 80** on main, for the jumps during a turn (CLAUDE.md §7.32); a local browser check confirms it applies (frames held 60 -> 129ms), unit + visual 40/40 green. **Not measured on the engine** - your next session is the check; 0.08 is the way back. §7.31 (fresh pose model per measurement) is on main (6954b3e)._
 
@@ -44,7 +44,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 
 | Workstream | Stage | Where |
 |---|---|---|
-| Brand keys, domains, usage | in progress - built and tested, waiting on your steps | branch `claude/project-thread-itawfw` (both repos) |
+| Brand keys, domains, usage | live; enforcement ("on") shipped 2026-12-22 at your request, only FOX has a key | main |
 | Children's sizing (kids/adult guard) | done (core); follow-ups open | main |
 | Other colours when the size is sold out (FOX) | merged to main 2026-11-26 on your "מזג", inside [PR #10](https://github.com/pearInd/Pear/pull/10) (the combined branch you tested carried this branch up to `5551984`); no Worker deploy needed (no `lib/` change). CLAUDE.md §7.33 | main |
 | Suggested size when no exact size fits (183/73 "no size" report) | merged ([PR #2](https://github.com/pearInd/Pear/pull/2), `d69562d`); follow-up [PR #3](https://github.com/pearInd/Pear/pull/3) (152/77 -> M; everyone between S and XXL gets a size); PR #4 (smaller than S -> suggested S); then a `wrangler deploy` | main + branch |
@@ -72,8 +72,10 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 - [x] `archive/supabase_setup_v17.sql` ran on 2026-12-22 (project `jyhilack…`, which had been paused and was resumed first).
 - [x] `BRAND_TOKEN_SECRET` set on the Vercel project `pear` (production + preview). `BRAND_ENFORCE` is unset (= log).
 - [x] Merge approved 2026-12-22: Pear PR 16, pear-admin PR 3 (which also closes pear-admin's own unguarded copies of the costly routes with 410).
-- [ ] Create a brand with its domains for every store that runs the widget - and for PEAR's own demo pages.
-- [ ] After a few days of `[brand] log: ... would be refused` lines with no real store in them: `BRAND_ENFORCE=on`.
+- [x] FOX has a brand (fox.co.il), created by you 2026-12-22. fox.co.il's live pages do not load the widget yet: its embed must carry the key.
+- [ ] A brand for `platform.pear-ai.io` if its live demo should work again - its embed uses the key "TEST", which "on" refuses; the platform site must then carry the new key.
+- [ ] `pear-web-demo.vercel.app` and `pear-web-demo-sigma.vercel.app`: old copies on another Vercel account, each with a render-engine key of its own configured, open to anyone. Delete them there, or rotate the render-engine key.
+- [ ] Supabase on the free plan pauses when idle, and a paused database now closes the room on every store: Pro plan.
 
 
 - [x] **The new render-engine key in Vercel (2026-11-24)** — updated by you at 17:12 (Production + Preview); live with 9c4769a.
