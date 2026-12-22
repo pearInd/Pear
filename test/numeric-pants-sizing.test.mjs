@@ -479,7 +479,7 @@ console.log("\n── §7 the handoff: sizes and title reach Screen 1 synchronou
 console.log("\n── §8 the vision tier: endpoint, classifier, migration, backfill ──");
 {
   check("GET /api/garment-category is mounted",
-    /app\.get\("\/api\/garment-category", classifyLimiter, async \(req, res\) => \{/.test(SRV));
+    /app\.get\("\/api\/garment-category", classifyLimiter, brands\.guard\("garment_category"\), async \(req, res\) => \{/.test(SRV));
   check("...it is CACHE-FIRST: a stored category short-circuits before Gemini",
     /cache HIT/.test(SRV) && /source: "cache", cached: true/.test(SRV));
   check("...an unconfigured key answers 200/unknown, never a 5xx - a size calculator\n" +

@@ -562,6 +562,7 @@ const SUITES = [
   ["heavy-reference", "heavy-reference.test.mjs"],
   ["prompt-token", "prompt-token.test.mjs"],
   ["pregen-backs", "pregen-backs.test.mjs"],
+  ["brands", "brands.test.mjs"],
 ];
 
 /* ── PREFLIGHT: DOES THE SOURCE EVEN PARSE? ────────────────────────────────────────
