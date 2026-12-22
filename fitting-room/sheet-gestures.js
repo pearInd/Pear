@@ -1,7 +1,7 @@
 /* ============================================================================
    sheet-gestures.js - PEAR fitting room · mobile sheet physics
    ----------------------------------------------------------------------------
-   ADDITIVE, like mobile-ux.js: reads no app.js state and writes none. It moves
+   ADDITIVE: reads no app.js state and writes none. It moves
    an element marked [data-sheet] under the shopper's finger, and when a swipe
    completes it triggers that surface's OWN close path - so what app.js believes
    is open never diverges from what is on screen.

@@ -4,7 +4,9 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
-_Last updated: 2026-11-25 (evening) · the picture's receive buffer is **150ms instead of 80** on main, for the jumps during a turn (CLAUDE.md §7.32); a local browser check confirms it applies (frames held 60 -> 129ms), unit + visual 40/40 green. **Not measured on the engine** - your next session is the check; 0.08 is the way back. §7.31 (fresh pose model per measurement) is on main (6954b3e)._
+_Last updated: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.36): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~100 MB less memory, 18 MB -> ~2 MB on the first screen. Unit 109/109, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
+
+_Earlier: 2026-11-25 (evening) · the picture's receive buffer is **150ms instead of 80** on main, for the jumps during a turn (CLAUDE.md §7.32); a local browser check confirms it applies (frames held 60 -> 129ms), unit + visual 40/40 green. **Not measured on the engine** - your next session is the check; 0.08 is the way back. §7.31 (fresh pose model per measurement) is on main (6954b3e)._
 
 _Update 2026-11-26 (night) · side triangle cuts (V-neck): the back-view wording names the garment as the front does (CLAUDE.md §7.35), TEST sessions only. The owner asked to ship it after shelving it earlier. Needs the Worker deployed BEFORE the push. Not yet measured on the engine. Length: no change made._
 
@@ -60,11 +62,14 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 | Landing / brand video | done | main `e8d2c7f` |
 | Black-screen on reopen | done | main `3a533d6`, `af5f4d4` |
 | Visual QA gate | done, known flaky (§8.5) | main |
-| Liquid Glass UI + consent gate | done | main `0827e51`, `89a5848` |
+| The room's interface, rebuilt (2026-12-23) | done, on main; a real session is the check (CLAUDE.md §7.36) | main |
+| Liquid Glass UI + consent gate | look replaced 2026-12-23 (row above); the consent gate stands | main `0827e51`, `89a5848` |
 | Store colour themes (FOX: red/white/black, flat, text by reading direction) | merged to main 2026-11-26 on your "מזג" ([PR #10](https://github.com/pearInd/Pear/pull/10)); Vercel only, no Worker deploy. **FOX's embed must add `data-pear-theme="fox"`** - without it the room is PEAR's default. 2026-11-25/26, theme only: the "verified" check, the green step line, every arrow and all hover effects removed, gender switch centred; the page is the clean white cut you chose (one 10% accent wash at the top corner). The branch also carries the similar-items work (`claude/project-thread-17ltt0`, 5551984) so one preview script shows both | main |
 
 ## Waiting on you (manual steps)
 
+- [ ] **One real session on the new interface (CLAUDE.md §7.36)** — nothing that reaches the engine changed, but the room was not
+  measured live (it spends credits). Worth a look on a real iPhone and iPad too: scrolling, the transition, the refresh.
 - [x] **The new render-engine key in Vercel (2026-11-24)** — updated by you at 17:12 (Production + Preview); live with 9c4769a.
 - [x] **The 8-second measurement (CLAUDE.md §7.27)** — on main 9c4769a and live. Still to see on a real session: the render holding 5-8s.
 - [x] **The half turn (CLAUDE.md §7.28)** — reverted 2026-11-24 evening (back to 5a0cf16's turn, Worker 1ce110ae).
@@ -539,6 +544,15 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
   lock fix + `fitting-room/i18n.js` module `4ecda99`; cart popover i18n `82de850`.
 - **Remaining:** none recorded. New strings must go through `i18n.js`.
 
+## The room's interface, rebuilt (2026-12-23)
+- **Stage:** done, on main. CLAUDE.md §7.36.
+- **Done:** `index.html` / `style.css` written again (7,100 -> 1,100 lines of CSS); one button, field and switch for the whole room; Hebrew and
+  English copy rewritten; the item row, size row and account panel; "Edit measurements" as a real button; the LIVE badge, the "Personal Fit
+  Engine" pill and every ellipsis gone; timer and flip-camera on one row at every size; the logo becomes a shirt between the screens; the
+  first screen's film (made in code, no AI clip); `/favicon.ico` and the app icon; a refresh returns to the same step, in the room and on
+  the store page; "Log out" clears everything that identifies the shopper.
+- **Remaining:** a real-engine session (credits); a returning shopper's saved gender is still not used for the size (as before).
+
 ## The UI across devices (2026-10-11)
 - **Stage:** done (layout fixes only - nothing in how the room works changed). CLAUDE.md §2.43.
 - Audited every room state at 14 sizes (280-1920px, the store's 480px frame) in Hebrew and English, plus the widget on the
@@ -582,8 +596,8 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 - **Remaining:** review + merge plan for `hide/main-v2`.
 
 ## Landing / brand video
-- **Stage:** done. Identity-screen brand video `e8d2c7f`
-  (`/Commercial_video_for_a_tech_fa.mp4`, `fitting-room/index.html`); widget guide
+- **Stage:** done. Since 2026-12-23 the first screen plays `fitting-room/media/intro.mp4` (made in code); the old clip
+  (`e8d2c7f`, `/Commercial_video_for_a_tech_fa.mp4`, 15.8 MB) left the tree and is in git history. Widget guide
   videos `widget/pear-ad.mp4`, `widget/pear-anmtion.mp4`. No open work in git.
 
 ## Black-screen on reopen

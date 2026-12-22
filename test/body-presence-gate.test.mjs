@@ -45,6 +45,7 @@ import { CONFIG } from "../fitting-room/config.js";
 const SRC = (readFileSync(new URL("../lib/prompts.js", import.meta.url), "utf8") + "\n" +
   readFileSync(new URL("../fitting-room/app.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
 const HTML = readFileSync(new URL("../fitting-room/index.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const I18N = readFileSync(new URL("../fitting-room/i18n.js", import.meta.url), "utf8");
 const CSS = readFileSync(new URL("../fitting-room/style.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 let fails = 0;
@@ -367,7 +368,8 @@ console.log("\n── §7 THE OVERLAY: bilingual, and never left on screen ─�
      commonest miss is a shopper too close for the required landmarks, and the overlay's
      step-back guide animation acts out the same instruction. */
   check("...carrying the spec'd Hebrew and English copy",
-    HTML.includes("נא להתרחק כדי להציג גוף מלא") && /Please step back to fit full body/i.test(HTML),
+    /data-i18n="presencePrompt"/.test(HTML) && HTML.includes("נא להתרחק כדי להציג גוף מלא") &&
+    /presencePrompt:\s*\{ he: "נא להתרחק כדי להציג גוף מלא", en: "Please step back to fit full body" \}/.test(I18N),
     "every user-facing string in this app is bilingual");
   check("...and is hidden by default, so it cannot flash on load",
     /id="presenceOverlay"[^>]*hidden/.test(HTML));

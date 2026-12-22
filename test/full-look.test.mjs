@@ -220,9 +220,10 @@ console.log("\n── §7 the card shows both views of both garments; a store it
     both.includes(PEAK.img) && both.includes(PEAK.imgBack) && />חזית</.test(both) && />גב</.test(both) && !/ag-view--missing/.test(both), both);
   check("§7.3 a half with no back of its own says so (אין גב), dimmed - never its front labelled as the back",
     /ag-view--missing/.test(noBack) && />אין גב</.test(noBack) && !/>גב</.test(noBack), noBack);
-  check("§7.4 'Custom upload' only for an uploaded crop (data:/blob:); a store product reads 'Store item'",
+  check("§7.4 'you uploaded' only for an uploaded crop (data:/blob:); a store product reads what it is",
     /const uploaded = item\.custom && \/\^\(data:\|blob:\)\/i\.test\(String\(item\.img \|\| ""\)\);/.test(render) &&
-    /"חולצה מהחנות · Store item"/.test(render) && /"מכנסיים מהחנות · Store item"/.test(render));
+    /innerText = uploaded\s*\? byLang\([^:]*שהעליתם/.test(render) && (render.match(/שהעליתם/g) || []).length === 2 &&
+    /: item\.custom\s*\? byLang\(item\.garmentType === "lower_body" \? "מכנסיים" : "חולצה"/.test(render));
   const css = readFileSync(new URL("../fitting-room/style.css", import.meta.url), "utf8");
   check("§7.5 the four views lay out two by two", /\.active-garment__media > span\.ag-duo--views \{ grid-template-columns: 1fr 1fr;/.test(css) && /\.ag-view \{[^}]*aspect-ratio: 1 \/ 1;/.test(css));
 }

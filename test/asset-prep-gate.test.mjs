@@ -188,22 +188,21 @@ console.log("\n── the overlay actually hides the unvalidated photo ──");
     /\.active-garment\.is-preparing > \.active-garment__media[\s\S]{0,160}visibility: hidden/.test(CSS));
   check("...via visibility, not display - the tile must not reflow on reveal",
     !/\.active-garment\.is-preparing > \.active-garment__media[\s\S]{0,160}display:\s*none/.test(CSS));
-  check("the glass spec is the one that was asked for (blur 20px / saturate 180%)",
-    /\.ag-prep \{[\s\S]{0,700}backdrop-filter: blur\(20px\) saturate\(180%\)/.test(CSS));
-  check("...with the specified translucency and border",
-    /\.ag-prep \{[\s\S]{0,700}background: rgba\(255, 255, 255, \.25\)/.test(CSS) &&
-    /\.ag-prep \{[\s\S]{0,700}border: 1px solid rgba\(255, 255, 255, \.3\)/.test(CSS));
-  check("...and specular inset highlights, not just a flat drop shadow",
-    /\.ag-prep \{[\s\S]{0,900}inset 0\s+1px 0 rgba\(255, 255, 255, \.75\)/.test(CSS));
+  /* The glass panel this replaced (blur, translucency, specular rim) went with the 2026-12-23 redesign: the
+     readout takes the row's place, flat, and nothing is blurred behind it. */
+  check("the readout covers the whole row it stands in for",
+    /\.ag-prep \{[^}]*position: absolute; inset: 0;/.test(CSS) && /\.active-garment \{[^}]*position: relative/.test(CSS));
+  check("...and blurs nothing (a backdrop filter is repainted on every frame behind it)",
+    !/\.ag-prep[^{]*\{[^}]*backdrop-filter/.test(CSS));
   check("the counter uses tabular figures so the row cannot jitter",
     /\.ag-prep__pct \{[\s\S]{0,400}font-variant-numeric: tabular-nums/.test(CSS));
-  check("reduced-motion drops the sweep but keeps the readout",
-    /prefers-reduced-motion[\s\S]{0,260}\.ag-prep__sheen \{ animation: none/.test(CSS));
+  check("there is no sweep to drop for reduced motion - the readout is the bar and the number",
+    !/ag-prep__sheen/.test(CSS) && !/ag-prep__sheen/.test(HTML));
 }
 
 console.log("\n── the markup contract the renderer depends on ──");
 {
-  const chip = HTML.slice(HTML.indexOf('id="activeGarment"'), HTML.indexOf('Camera stage'));
+  const chip = HTML.slice(HTML.indexOf('id="activeGarment"'), HTML.indexOf('end of the item row'));
   check("the overlay lives INSIDE the chip it covers", /id="agPrep"/.test(chip));
   check("it starts hidden, so a pre-JS paint shows the normal card", /id="agPrep"[\s\S]{0,160}hidden/.test(chip));
   check("it is an accessible progressbar", /role="progressbar"/.test(chip) && /aria-valuemax="100"/.test(chip));

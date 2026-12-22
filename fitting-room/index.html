@@ -3,214 +3,187 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#efe8d8" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f4f1ea">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="PEAR">
-    <title data-i18n="docTitle">PEAR - חדר הלבשה וירטואלי</title>
+    <title data-i18n="docTitle">PEAR | חדר מדידה וירטואלי</title>
+
+    <!-- The app's own icon: the hanger on a pear-green tile. The platform's is the whole mark on sand,
+         so the two tabs are told apart at a glance. -->
+    <link rel="icon" href="/fitting-room/icons/app-icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="apple-touch-icon" href="/fitting-room/icons/apple-touch-icon.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- ONE FACE, APPLE'S (2026-10-11): every text and every button is var(--font-ui) - the system
-         font, SF Pro / SF Hebrew on Apple devices. Off Apple there is no SF to load (its licence
-         keeps it to Apple platforms), so Inter (the closest open face to SF) sets Latin and Heebo
-         sets Hebrew; Urbanist, the old button face, is no longer requested. Button heights are
-         set by the Liquid Glass layer (style.css), not by a face's line box. -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Heebo:wght@400..900&display=swap" rel="stylesheet">
+    <!-- Every text and button is var(--font-ui): the system face on Apple devices (its licence keeps SF
+         there), Inter for Latin and Heebo for Hebrew elsewhere. The wordmark is Playfair Display, as on
+         the PEAR platform, and only its four letters are requested. -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&text=PEAR&display=swap" rel="stylesheet">
 
-    <!-- Cache-buster added with the header-alignment work: style.css had none at
-         all, so a shipped CSS change was served from cache indefinitely while
-         app.js?v= was being bumped every deploy. Kept in step with app.js's
-         version so there is one number to reason about, not two. -->
-    <link rel="stylesheet" href="style.css?v=42">
+    <!-- ?v= is the only thing that gets a changed stylesheet or script past a browser's cache. -->
+    <link rel="stylesheet" href="style.css?v=43">
     <!-- STORE THEME: the store's own colours, read from the URL before the first paint
          (store-theme.js; does nothing when the widget sent no theme). -->
-    <script src="store-theme.js?v=1"></script>
+    <script src="store-theme.js?v=2"></script>
 </head>
 <body>
 
-<!-- ░░ Returning-device pre-paint gate (Feature 5 fix) - synchronous, blocking,
-     runs before the browser paints ANY of #screen-calculator below. If this
-     browser has a remembered pear_device_id, force-hide the identity gate /
-     measurement form (see the html.pear-returning-check rule in style.css)
-     so there is zero flash of those screens while app.js's setupIdentityGate()
-     confirms the device server-side. app.js removes the class the moment it
-     knows the outcome - either routing straight to the camera (200 + fresh
-     profile) or revealing the gate itself (404 / no device / infra error). ░░ -->
+<!-- Before the first paint. pear-returning-check: a browser with a remembered device id never flashes the
+     forms while app.js asks the server who it is (app.js removes the class once it knows).
+     pear-embedded: the room is inside the widget's modal, whose close button sits over the room's top
+     corner on phones. A cross-origin parent does not throw on the comparison; the catch covers a
+     sandboxed frame, which is embedded too. -->
 <script>
 (function () {
+  var root = document.documentElement;
   try {
-    if (localStorage.getItem("pear_device_id")) {
-      document.documentElement.classList.add("pear-returning-check");
-    }
+    if (localStorage.getItem("pear_device_id")) root.classList.add("pear-returning-check");
   } catch (e) {}
-  /* pear-embedded: this room is inside the widget's modal iframe, so there IS a
-     host modal for the Screen-1 sheet's swipe-to-dismiss to close (sheet-gestures.js
-     posts PEAR_CLOSE_REQUEST to the parent). Standalone, the drag handle stays hidden:
-     a handle that can only ever spring back is a control that lies. A cross-origin
-     parent makes window.parent !== window without throwing; the catch covers the
-     sandboxed-frame case, where "embedded" is still the true answer. */
   try {
-    if (window.parent !== window) document.documentElement.classList.add("pear-embedded");
-  } catch (e) { document.documentElement.classList.add("pear-embedded"); }
+    if (window.parent !== window) root.classList.add("pear-embedded");
+  } catch (e) { root.classList.add("pear-embedded"); }
 })();
 </script>
 
-<!-- ░░ Liquid-glass dynamic background - a soft mesh of blurred light that drifts
-     microscopically with the pointer / device tilt (lux-interactions.js applies an
-     inertial translate3d). Fixed, behind all content, pointer-events:none. ░░ -->
-<div class="liquid-mesh" aria-hidden="true"></div>
+<!-- The mark, drawn once and used everywhere (header, loaders, transition): the pear's line, the P, the
+     leaf and the hanger are separate so the hanger can swing and the lines can move (brand-motion.js). -->
+<svg width="0" height="0" class="svg-defs" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="pmPear" d="M520 306C512 307 506 307 501 308C425 318 364 359 325 427C301 469 290 510 274 623C256 747 222 821 126 940C76 1003 51 1041 30 1089C11 1133 0 1186 0 1232C0 1454 208 1620 433 1578C582 1551 681 1433 689 1276C689 1258 689 1258 674 1252C655 1245 656 1244 656 1281C656 1422 576 1524 446 1547C211 1589 18 1358 88 1116C105 1057 126 1014 175 936C253 813 277 757 300 644C330 498 360 430 414 385C498 317 625 323 705 400C719 413 722 415 726 413C736 406 706 370 668 345C635 324 583 306 551 306Z"/>
+    <path id="pmLetter" d="M791 569C770 570 749 572 722 575C695 578 648 582 607 585C598 586 587 586 582 586C548 586 537 593 562 599C585 604 597 615 603 637C608 656 608 658 608 871C608 1041 608 1070 609 1073C613 1080 679 1125 686 1124C691 1123 691 1139 691 859C691 600 691 600 693 598C696 594 700 593 734 589C918 566 1018 664 1018 848C1018 948 988 1022 930 1065C892 1093 862 1101 797 1100C756 1099 757 1099 756 1104C753 1111 762 1114 807 1117C857 1121 913 1113 950 1098C1066 1052 1127 933 1105 796C1087 680 1009 599 894 575C866 570 824 567 791 569Z"/>
+    <path id="pmLeaf" d="M697 4C580 41 530 119 524 276C523 296 523 303 520 306L545 306C541 302 540 295 541 285C544 242 557 219 590 203C620 189 626 186 636 179C690 144 718 90 718 23C718 0 716 -2 697 4Z"/>
+    <path id="pmHanger" d="M519 958C497 965 479 993 489 1003C493 1008 499 1004 503 995C515 957 565 966 564 1006C564 1017 561 1023 548 1037C532 1053 531 1056 530 1077C529 1097 529 1097 516 1098C502 1099 497 1102 474 1121C430 1156 362 1191 243 1240C213 1253 202 1258 195 1263C189 1266 187 1267 181 1268C155 1271 137 1294 142 1316C145 1329 153 1329 160 1315C166 1302 173 1298 205 1284C213 1281 235 1272 253 1264C354 1221 401 1202 455 1182C540 1152 542 1152 658 1197C698 1213 712 1219 768 1242C798 1255 837 1272 855 1279C901 1299 907 1302 912 1314C920 1331 932 1327 932 1307C932 1289 913 1271 892 1268C885 1267 883 1266 878 1263C872 1259 861 1254 811 1232C703 1187 641 1154 600 1122C576 1103 571 1100 557 1098C546 1097 545 1095 545 1079C546 1063 547 1060 560 1047C576 1030 580 1021 580 1005C580 972 549 948 519 958Z"/>
+    <symbol id="pearMark" viewBox="0 0 1110 1586"><use href="#pmPear"/><use href="#pmLetter"/><use href="#pmLeaf"/><use href="#pmHanger"/></symbol>
+  </defs>
+</svg>
 
-<!-- ░░ Bitten-Pear screen transition overlay (Screen 1 → Screen 2) ░░ -->
-<!-- ░░ "Liquid Brand Aperture" transition (Screen 1 → Screen 2) ░░
-     Layers, painted bottom→top: glass backdrop · brand logo · pear-green flood.
-     The flood is a single GPU layer (viewport-sized ellipse) that scales up to
-     mask the screen, then scales out + fades like a camera aperture. NO clipping
-     paths, NO secondary "bite" shape - pure transform + opacity. -->
+<!-- Size form -> fitting room: the logo is drawn and its lines become a shirt on the hanger. Painted by
+     brand-motion.js; the screens swap behind it. -->
 <div class="pear-transition" id="pearTransition" aria-hidden="true" hidden>
-  <div class="pear-transition__bg"></div>
-  <!-- Authentic PEAR logo (official raster mark). Scales/fades via the same
-       .pear-transition__shape animation; the pear-green flood below is untouched. -->
-  <img class="pear-transition__shape" src="/pear-logo.png" alt="" role="presentation" decoding="async">
-
-  <!-- the pear-green liquid flood / aperture (single GPU layer) -->
-  <div class="pear-transition__flood" aria-hidden="true"></div>
+  <svg class="pear-transition__mark" viewBox="0 0 1110 1586" focusable="false">
+    <g data-part="stage">
+      <path data-line="pear"/><path data-line="letter"/>
+      <use data-part="leaf" href="#pmLeaf"/>
+      <use data-part="hanger" href="#pmHanger"/>
+    </g>
+  </svg>
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════════
-     SCREEN 1 - Size / body-measurement calculator (REQUIRED FIRST STEP)
-     ════════════════════════════════════════════════════════════════════ -->
+<!-- ONE HEADER for every screen, laid out left to right in both languages so nothing in it moves when the
+     language does: language and full screen on one side, cart and profile on the other, the mark in the
+     true centre. The step progress of Screen 1 is this bar's bottom edge, so a card can never touch it. -->
+<header class="app-header" id="appHeader">
+    <div class="app-header__side">
+        <button type="button" class="icon-btn lang-switch" id="langSwitch" aria-label="English">EN</button>
+        <button type="button" class="icon-btn" id="fullscreenToggleBtn" aria-pressed="false" aria-label="מסך מלא" title="מסך מלא" data-i18n-aria="fullscreenToggleAria" data-i18n-title="fullscreenTitle">
+            <svg class="lg-icon" data-when="off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+            <svg class="lg-icon" data-when="on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>
+        </button>
+    </div>
+    <div class="app-header__brand">
+        <svg class="brand-mark" viewBox="0 0 1110 1586" role="img" aria-label="PEAR"><use href="#pearMark"/></svg>
+        <span class="app-header__titles" aria-hidden="true">
+            <span class="wordmark">PEAR</span>
+            <span class="app-header__sub" data-i18n="appHeaderSub">חדר מדידה וירטואלי</span>
+        </span>
+    </div>
+    <div class="app-header__side app-header__side--end">
+        <button class="icon-btn cart-btn" id="cartBtn" type="button" aria-label="סל הקניות" data-i18n-aria="cartBtnAria">
+            <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8h12l-1 11.5a1.5 1.5 0 0 1-1.5 1.4h-7A1.5 1.5 0 0 1 7 19.5L6 8Z"/><path d="M9 8V6.4a3 3 0 0 1 6 0V8"/></svg>
+            <span class="cart-btn__count is-empty" id="cartCount">0</span>
+        </button>
+        <button class="icon-btn profile-btn" id="profileBtn" type="button" hidden aria-label="החשבון שלי" title="החשבון שלי" aria-haspopup="dialog" aria-expanded="false" aria-controls="profileDropdown" data-i18n-aria="profileAria" data-i18n-title="profileAria">
+            <span class="profile-btn__disc"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.7" r="3.7"/><path d="M5 19.4c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4"/></svg></span>
+        </button>
+    </div>
+    <div class="popover cart-dropdown" id="cartDropdown" role="menu" aria-label="סל הקניות" data-i18n-aria="cartAria" hidden>
+        <div class="cart-dropdown__head">
+            <strong data-i18n="cartDropdownTitle">הסל שלכם</strong>
+            <span class="cart-dropdown__count" id="cartHeadCount"></span>
+        </div>
+        <p class="cart-dropdown__empty" id="cartEmpty" data-i18n="cartDropdownEmpty">הסל ריק</p>
+        <div class="cart-dropdown__list" id="cartList"></div>
+    </div>
+    <div class="popover profile-dropdown" id="profileDropdown" role="dialog" aria-label="החשבון שלי" data-i18n-aria="profileAria" hidden>
+        <div class="profile-dropdown__identity">
+            <span class="profile-dropdown__avatar" id="profileAvatar">?</span>
+            <span class="profile-dropdown__who">
+                <strong class="profile-dropdown__name" id="profileName"></strong>
+                <span class="profile-dropdown__email" id="profileEmail"></span>
+            </span>
+        </div>
+        <dl class="profile-dropdown__measurements">
+            <div class="profile-dropdown__row"><dt data-i18n="profileLabelHeight">גובה</dt><dd id="profileHeight"></dd></div>
+            <div class="profile-dropdown__row"><dt data-i18n="profileLabelWeight">משקל</dt><dd id="profileWeight"></dd></div>
+            <div class="profile-dropdown__row"><dt data-i18n="profileLabelSize">מידה</dt><dd id="profileSize"></dd></div>
+        </dl>
+        <button class="btn btn-outline btn-sm" id="profileLogoutBtn" type="button">
+            <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H6.6A1.6 1.6 0 0 0 5 5.6v12.8A1.6 1.6 0 0 0 6.6 20H10M15.5 8l4 4-4 4M19.2 12H10"/></svg>
+            <span data-i18n="profileLogout">התנתקות</span>
+        </button>
+    </div>
+    <div class="step-progress-track" aria-hidden="true"><div class="step-progress-fill" id="progressFill"></div></div>
+</header>
+
+<!-- ════════════════════ SCREEN 1 - who you are and your measurements ════════════════════ -->
 <div id="screen-calculator" class="screen active">
   <div class="calc-shell">
-
-    <!-- ░░ Unified card (#screen-calculator only, see .calc-card in style.css) -
-         the video and form used to be two independent floating cards with a
-         visible gap/page-background between them; they're now one shared
-         card shell (one radius/background/shadow) with the two zones split
-         by a thin internal divider instead. #screen-locked doesn't use this
-         wrapper - its .calc-editorial keeps its own separate dark card. ░░ -->
+    <!-- data-sheet names what a completed swipe on the handle dismisses (sheet-gestures.js). -->
     <div class="calc-card" data-sheet="room">
-    <!-- ░░ Editorial panel - a soft cream/glass surface (NOT the old dark
-         card) so it blends seamlessly into the ivory page canvas and the
-         form panel beside it. Sole focal point: the looping brand video.
-         NOTE the light treatment is scoped to #screen-calculator in
-         style.css - #screen-locked reuses .calc-editorial with white text
-         and must keep its dark panel. ░░ -->
-    <aside class="calc-editorial">
-      <div class="calc-editorial__aura"></div>
-      <div class="calc-editorial__grid"></div>
-      <div class="calc-editorial__visual">
-        <!-- ░░ REMOVED: previously held the interactive Pear TRIO mascot
-             (a state-driven SVG animated by the old hero-pass.js). Both the
-             markup and that script are now gone - the script only ever looked
-             up #pearMascotWrap, which no longer exists, so it bailed on every
-             load while still costing a 30KB download + parse. ░░ -->
-        <!-- preload="none" - do not pull the file until playback actually starts.
-             NOTE: `autoplay` still triggers the load on screens where autoplay is
-             permitted, so this mainly helps the cases where autoplay is blocked
-             or deferred (data-saver / low-power / background tabs). The real
-             saving is syncEditorialVideo() in app.js, which pauses this element
-             whenever #screen-calculator is not the active screen - `display:none`
-             alone does NOT stop decoding, so it previously kept its decoder and
-             frame buffers alive for the entire fitting-room session. -->
-        <video class="calc-editorial__video" src="/Commercial_video_for_a_tech_fa.mp4" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
-      </div>
-      <div class="calc-editorial__scrim"></div>
+    <div class="drag-indicator" data-sheet-handle aria-hidden="true"></div>
+
+    <!-- Wide screens only. The clip has no src here: app.js gives it one when the panel is really on
+         screen (syncEditorialVideo), so a phone never downloads it. -->
+    <aside class="calc-editorial" aria-hidden="true">
+      <video class="calc-editorial__video" data-src="/fitting-room/media/intro.mp4" poster="/fitting-room/media/intro.jpg" muted loop playsinline preload="none"></video>
     </aside>
 
-    <!-- ░░ Calculator column ░░ -->
     <div class="calc-main">
-    <div class="step-progress">
-        <div class="step-progress-label">
-            <span><span data-i18n="stepLabel">שלב 1 מתוך 2</span> · Size</span>
-            <span id="progressPercent">0%</span>
-        </div>
-        <div class="step-progress-track">
-            <div class="step-progress-fill" id="progressFill"></div>
-        </div>
-    </div>
-
     <div class="container">
-        <!-- Mobile sheet grip (≤768px, embedded only - see html.pear-embedded above).
-             Pointer-only affordance; the host modal's own × stays the accessible close.
-             Drag physics + the PEAR_CLOSE_REQUEST hand-off live in sheet-gestures.js;
-             data-sheet on .calc-card names what a completed swipe dismisses. -->
-        <div class="drag-indicator" data-sheet-handle aria-hidden="true"></div>
-        <div class="focus-calc-hint" id="focusCalcHint" hidden></div>
-        <span class="kicker">PEAR · Personal Fit Engine</span>
-        <h2 id="calcHeading" data-i18n="calcHeading">התאמת מידה אישית</h2>
-        <p class="subtitle" id="calcSubtitle" data-i18n="calcSubtitle">הזן נתונים – האלגוריתם יחשב את המידה המדויקת עבורך</p>
+        <p class="step-label"><span data-i18n="stepLabel">שלב 1 מתוך 2</span><span class="sr-only" id="progressPercent">0%</span></p>
+        <h1 id="calcHeading" data-i18n="calcHeading">נתאים לכם מידה</h1>
+        <p class="subtitle" id="calcSubtitle" data-i18n="calcSubtitle">כמה פרטים קצרים, ונמליץ על המידה שתשב עליכם הכי טוב.</p>
+        <p class="focus-calc-hint" id="focusCalcHint" hidden></p>
 
-        <!-- ░░ Identity gate - the TRUE default view (app.js). The DOM must never
-             paint the measurement form before JS has decided where to route the
-             visitor, so this form ships VISIBLE by default and #sizeForm ships
-             hidden by default (both hidden-attr AND inline display:none - #sizeForm
-             has `display:grid` in CSS which outranks [hidden] alone). JS only ever
-             moves you AWAY from this state (showSizeForm / routeAfterIdentity),
-             never the reverse, so there is no flash of the wrong step on load. ░░ -->
+        <!-- Step 0 - name and email. -->
         <form id="identityForm" autocomplete="off">
             <div class="form-group">
-                <label for="userName"><span class="required">*</span><span data-i18n="labelFullName">שם מלא:</span></label>
-                <input type="text" id="userName" autocomplete="name" placeholder="לדוגמה: דנה כהן" data-i18n-placeholder="placeholderName">
+                <label for="userName" data-i18n="labelFullName">שם מלא</label>
+                <input type="text" id="userName" autocomplete="name" required>
             </div>
             <div class="form-group">
-                <label for="userEmail"><span class="required">*</span><span data-i18n="labelEmail">אימייל:</span></label>
-                <input type="email" id="userEmail" autocomplete="email" inputmode="email" placeholder="לדוגמה: dana@example.com" data-i18n-placeholder="placeholderEmail">
+                <label for="userEmail" data-i18n="labelEmail">אימייל</label>
+                <input type="email" id="userEmail" autocomplete="email" inputmode="email" required dir="ltr">
             </div>
-            <!-- Plain container: must NOT use .result-actions (that class stays
-                 collapsed/invisible until the size-calc adds .is-ready, which would
-                 permanently hide this Continue button). -->
             <div id="identityActions">
-                <!-- Baseline structure (1912c0b): one text node, data-i18n on the button.
-                     The arrow lives in the string and is chosen per language in i18n.js
-                     ("המשך ←" / "Continue →") - see the note on btnContinue there. -->
-                <button id="btn-identity-continue" type="button" class="btn-primary" data-i18n="btnContinue">המשך ←</button>
-                <p id="identityError" class="login-error" role="alert" hidden style="margin-top:10px"></p>
+                <p id="identityError" class="login-error" role="alert" hidden></p>
+                <button id="btn-identity-continue" type="button" class="btn btn-primary" data-i18n="btnContinue">המשך</button>
             </div>
         </form>
 
-        <!-- ░░ OTP verification screen - shown ONLY for first-time visitors (no
-             remembered device_id) after they submit name + email on the identity
-             gate above. Sits between the identity gate and #sizeForm; skipped
-             entirely for returning devices. ░░ -->
+        <!-- The emailed code. -->
         <div id="screen-otp" class="otp-card" hidden style="display:none">
-            <h2 data-i18n="otpTitle">אימות אימייל</h2>
-            <p id="otp-email-hint" data-i18n="otpSentTo">שלחנו קוד ל: </p>
-            <input id="otpInput" type="text" inputmode="numeric"
-                   maxlength="6" pattern="[0-9]*"
-                   placeholder="הכנס קוד בן 6 ספרות" autocomplete="one-time-code" data-i18n-placeholder="otpPlaceholder">
+            <h1 data-i18n="otpTitle">אימות האימייל</h1>
+            <p class="subtitle" id="otp-email-hint" data-i18n="otpSentTo">שלחנו קוד אל</p>
+            <input id="otpInput" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]*" dir="ltr"
+                   placeholder="קוד בן 6 ספרות" autocomplete="one-time-code" data-i18n-placeholder="otpPlaceholder" aria-label="קוד בן 6 ספרות" data-i18n-aria="otpPlaceholder">
             <div id="otp-countdown" data-i18n="otpCountdownStart">60 שניות נותרו</div>
-            <button id="btn-verify-otp" type="button" class="btn-primary" data-i18n="btnVerifyOtp">אמת קוד</button>
-            <button id="btn-resend-otp" type="button" class="btn-ghost" data-i18n="btnResendOtp">שלח קוד חדש</button>
             <p id="otp-error" class="login-error" role="alert" hidden></p>
+            <button id="btn-verify-otp" type="button" class="btn btn-primary" data-i18n="btnVerifyOtp">אימות</button>
+            <button id="btn-resend-otp" type="button" class="btn btn-ghost" data-i18n="btnResendOtp">שליחת קוד חדש</button>
         </div>
 
+        <!-- Measurements. -->
         <form id="sizeForm" autocomplete="off" hidden style="display:none">
-            <!-- Monthly measurements-refresh nudge - shown only when a known,
-                 30+ day-stale profile forces this form open (see routeUser/
-                 showSizeForm in app.js). Hidden the rest of the time. -->
-            <p id="measurementsRefreshNotice" class="measurements-refresh-notice" hidden data-i18n="measurementsRefreshNotice">עדכן את המידות שלך - עבר חודש מהפעם האחרונה</p>
-            <!-- ░░ Mandatory inputs - always visible (idle state) ░░ -->
-            <!-- The #age field was removed here: it was never revealed (nothing called
-                 refreshAgeFieldVisibility) and never used for sizing (nothing called
-                 pickSizeCategory), yet a stored value from an older build kept being
-                 painted into the profile popover. See the "AGE - REMOVED" note in app.js. -->
-            <!-- Gender selector - OPTIONAL (no "required" marker: CLAUDE.md §2.5, never
-                 block on an unmade choice). Routes which TOKEN the recommended size is
-                 shown with - plain letter, or letter + FOX women's EU dress-size token
-                 (WOMEN_TOPS_EU_SIZE_CHART) - on a tops/ambiguous garment; body-fit
-                 matching itself is unchanged either way. See currentUserGender's and
-                 currentSizeIsWomensTops's own comments in app.js. -->
-            <!-- LIQUID GLASS SWITCH (2026-09-15): the same radiogroup, restyled to the
-                 language switch's glass language and made draggable - tap either half,
-                 or press the pill and drag it across; setupGenderSwitch() in app.js.
-                 The state contract is untouched: .gender-tab / data-gender / role="radio"
-                 are what setGender() reads and writes, and a tap on the active option
-                 still clears it back to unset. Centred as a unit - label and switch. -->
+            <p id="measurementsRefreshNotice" class="measurements-refresh-notice" hidden data-i18n="measurementsRefreshNotice">עבר חודש מהמדידה האחרונה. כדאי לוודא שהמידות עדיין נכונות.</p>
+            <!-- The pill slides under a finger or a mouse and snaps to the option it is over
+                 (setupGenderSwitch in app.js); CSS owns its resting place in both directions. -->
             <div class="form-group gender-group">
-                <span class="form-group__label" id="genderToggleLabel" data-i18n="labelGender">מגדר:</span>
+                <span class="form-group__label" id="genderToggleLabel" data-i18n="labelGender">מגדר</span>
                 <div class="gender-switch-wrapper">
                     <div class="gender-toggle liquid-glass-track" id="genderToggle" role="radiogroup" aria-labelledby="genderToggleLabel" data-active="">
                         <span class="liquid-glass-pill" aria-hidden="true"></span>
@@ -225,14 +198,17 @@
                     </div>
                 </div>
             </div>
-
-            <!-- ░░ Estimate from a photo - fills EMPTY measurement fields (height, weight
-                 and the optional three) with an estimate the shopper can edit
-                 (setupPhotoEstimate() in app.js, POST /api/body-estimate). It never picks
-                 the size and never moves on by itself. The button opens a small menu: take
-                 a photo now (the in-page camera sheet, built by app.js on <body>), choose a
-                 photo, or upload a file. The file inputs sit OUTSIDE the measurement wiring:
-                 the #sizeForm input listener skips [type="file"]. ░░ -->
+            <div class="field-row">
+            <div class="form-group">
+                <label for="height"><span data-i18n="labelHeight">גובה (ס״מ)</span><span class="estimate-tag" id="heightEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
+                <input type="number" id="height" min="100" max="300" inputmode="decimal" required placeholder="175">
+            </div>
+            <div class="form-group">
+                <label for="weight"><span data-i18n="labelWeight">משקל (ק״ג)</span><span class="estimate-tag" id="weightEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
+                <input type="number" id="weight" min="18" max="250" inputmode="decimal" required placeholder="68">
+            </div>
+            </div>
+            <!-- A photo fills the EMPTY fields with an editable estimate; it never overwrites a typed one. -->
             <div class="photo-estimate" id="photoEstimate">
                 <input type="file" id="photoEstimatePhoto" accept="image/*" hidden>
                 <input type="file" id="photoEstimateFile" accept="image/*,.heic,.heif" hidden>
@@ -254,60 +230,20 @@
                         <span data-i18n="photoSourceFile">העלאת קובץ</span>
                     </button>
                 </div>
-                <p class="photo-estimate__note" data-i18n="photoEstimateNote">התמונה משמשת רק לחישוב ולא נשמרת</p>
+                <p class="photo-estimate__note" data-i18n="photoEstimateNote">התמונה משמשת לחישוב בלבד ואינה נשמרת</p>
                 <p class="photo-estimate__status" id="photoEstimateStatus" role="status" aria-live="polite" hidden></p>
             </div>
 
-            <div class="form-group">
-                <label for="height"><span class="required">*</span><span data-i18n="labelHeight">גובה (בס"מ):</span><span class="estimate-tag" id="heightEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
-                <input type="number" id="height" min="100" max="300" placeholder="לדוגמה: 175" data-i18n-placeholder="placeholderHeight">
-            </div>
-            <div class="form-group">
-                <label for="weight"><span class="required">*</span><span data-i18n="labelWeight">משקל (בק"ג):</span><span class="estimate-tag" id="weightEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
-                <input type="number" id="weight" min="18" max="250" placeholder="לדוגמה: 68" data-i18n-placeholder="placeholderWeight">
-            </div>
-
-            <!-- ░░ Result + Continue - appear directly below Weight once both
-                 mandatory fields are valid. .is-ready (set in app.js) drives the
-                 staggered liquid reveal. ░░ -->
+            <!-- The recommended size, the consent and the way on. Collapsed until there is a size. -->
             <div class="result-actions" id="resultActions">
                 <div class="result-box" id="resultBox">
-                    <div id="resultLabel" data-i18n="resultLabelDefault">המידה המומלצת עבורך:</div>
+                    <div id="resultLabel" data-i18n="resultLabelDefault">המידה המומלצת לכם</div>
                     <div class="size-display" id="sizeResult">-</div>
-                    <!-- Out-of-stock notice + the in-stock alternatives. Written by
-                         renderStockNotice() in app.js, which owns [hidden] and the
-                         .has-stock-notice class on the box above; NO data-i18n here
-                         because the sentence interpolates live size tokens, so it is
-                         built with tf() at paint time and repainted on every
-                         calculateSize() (including the one applyLanguage() triggers).
-                         role="status" so a screen reader announces the size going
-                         out of stock without stealing focus from the form. -->
                     <p class="stock-notice" id="stockNotice" role="status" aria-live="polite" hidden></p>
                     <div class="color-alts" id="colorAlts" hidden></div>
                 </div>
-
-                <!-- ░░ Terms & accuracy consent ("תנאים ומדיניות") - the mandatory
-                     compliance step. Lives HERE, between the recommendation and the only
-                     control that leaves Screen 1, because every route into the room
-                     converges on this form (new visitor, re-auth, stale profile, demo) -
-                     and routeUser()'s instant-skip now sends a returning visitor with no
-                     recorded consent here too, rather than past it. See the COMPLIANCE
-                     block in app.js.
-                     Continue is gated with aria-disabled, NOT with [disabled]:
-                     calculateSize() owns [disabled] ("is there a size?") and six suites
-                     assert on it, so the two locks stay independent and neither writer
-                     can release the other's. The native checkbox sits ON TOP of its drawn
-                     box at opacity 0, so a tap, a label click, keyboard and a test driver
-                     all hit the real <input>.
-                     ONE BOX, ONE LINE (2026-09-19). The accuracy disclaimer and the
-                     measurement-processing statement moved into the policy popup
-                     (#termsModal); ticking this box accepts all of it. The sentence is
-                     the box's label in three parts - the two <label for> halves and the
-                     link <button> between them. A <button> may not live INSIDE a
-                     <label> (a label's only interactive content is its own control), so
-                     the checkbox takes its accessible name from all three through
-                     aria-labelledby, and a click on the link opens the popup without
-                     ticking the box. ░░ -->
+                <!-- CONSENT GATE: #btn-next-screen stays disabled until this box is ticked (app.js owns the
+                     state). The sentence is prefix + link + suffix so each language keeps its own order. -->
                 <div class="consent-panel" id="consentPanel">
                     <div class="consent-check">
                         <span class="consent-check__control">
@@ -317,315 +253,95 @@
                         </span>
                         <p class="consent-check__text">
                             <label for="consentTerms" id="consentTextA" data-i18n="consentTermsPrefix">אני מאשר/ת את</label>
-                            <button type="button" class="terms-link-btn" id="termsLinkBtn" aria-haspopup="dialog" aria-controls="termsModal" data-i18n="consentTermsLink">תנאי השימוש ומדיניות הפרטיות</button>
-                            <label for="consentTerms" id="consentTextB" data-i18n="consentTermsSuffix">של PEAR.</label>
+                            <button type="button" class="terms-link-btn" id="termsLinkBtn" aria-haspopup="dialog" aria-controls="termsModal" data-i18n="consentTermsLink">תנאי השימוש ומדיניות הפרטיות</button><label for="consentTerms" id="consentTextB" data-i18n="consentTermsSuffix"> של PEAR.</label>
                         </p>
                     </div>
-                    <!-- Visually hidden until Continue is pressed while locked (nudgeConsent);
-                         always available to assistive tech through the button's describedby. -->
                     <p class="consent-panel__hint" id="consentGateHint" data-i18n="consentGateHint">יש לסמן את התיבה כדי להמשיך</p>
                 </div>
-
-                <button id="btn-next-screen" type="button" class="btn-primary" disabled aria-disabled="true" aria-describedby="consentGateHint" data-i18n="btnNextScreen">המשך לחדר המדידה הוירטואלי ←</button>
+                <button id="btn-next-screen" type="button" class="btn btn-primary" disabled aria-disabled="true" aria-describedby="consentGateHint" data-i18n="btnNextScreen">המשך לחדר המדידה</button>
             </div>
 
-            <!-- ░░ Optional "Fine-tune your fit" tray - pushed to the bottom,
-                 revealed below the result as a secondary, optional action.
-                 Stays hidden until BOTH mandatory fields are valid (Task 6). ░░ -->
-            <div class="optional-fields optional-fields-container" id="optionalFields">
-                <div class="section-divider"><span><span data-i18n="fineTuneLabel">כוונון עדין</span> <span data-i18n-hide-on-en>· Fine-tune your fit</span></span></div>
-
+            <!-- Opens once height and weight are valid; closing clears it, so a stale value never skews a size. -->
+            <div class="optional-fields" id="optionalFields">
+                <p class="optional-fields__title" data-i18n="fineTuneLabel">מידות נוספות, לא חובה</p>
                 <div class="form-group">
-                    <label for="chest"><span data-i18n="labelChest">היקף חזה (בס"מ)</span> <span class="optional" data-i18n="optionalTag">(אופציונלי)</span>:<span class="estimate-tag" id="chestEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
-                    <input type="number" id="chest" min="50" max="150" placeholder="לדוגמה: 94" data-i18n-placeholder="placeholderChest">
+                    <label for="chest"><span data-i18n="labelChest">היקף חזה (ס״מ)</span><span class="estimate-tag" id="chestEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
+                    <input type="number" id="chest" min="50" max="150" inputmode="decimal" placeholder="94">
                 </div>
                 <div class="form-group">
-                    <label for="waist"><span data-i18n="labelWaist">היקף מותניים (בס"מ)</span> <span class="optional" data-i18n="optionalTag">(אופציונלי)</span>:<span class="estimate-tag" id="waistEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
-                    <input type="number" id="waist" min="40" max="150" placeholder="לדוגמה: 80" data-i18n-placeholder="placeholderWaist">
+                    <label for="waist"><span data-i18n="labelWaist">היקף מותניים (ס״מ)</span><span class="estimate-tag" id="waistEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
+                    <input type="number" id="waist" min="40" max="150" inputmode="decimal" placeholder="80">
                 </div>
                 <div class="form-group">
-                    <label for="legs"><span data-i18n="labelLegs">אורך רגליים (בס"מ)</span> <span class="optional" data-i18n="optionalTag">(אופציונלי)</span>:<span class="estimate-tag" id="legsEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
-                    <input type="number" id="legs" min="50" max="120" placeholder="לדוגמה: 102" data-i18n-placeholder="placeholderLegs">
+                    <label for="legs"><span data-i18n="labelLegs">אורך רגליים (ס״מ)</span><span class="estimate-tag" id="legsEstimateTag" data-i18n="estimateTag" hidden>הערכה</span></label>
+                    <input type="number" id="legs" min="50" max="120" inputmode="decimal" placeholder="102">
                 </div>
             </div>
         </form>
     </div>
-    </div><!-- /.calc-main -->
-    </div><!-- /.calc-card -->
-
-    <!-- Direct child of .calc-shell (not .calc-card) so it centers under the
-         whole merged video+form card rather than sitting inside/under just
-         one zone of it. -->
-    <p class="calc-main__copyright">© 2026 PEAR · All rights reserved.</p>
-  </div><!-- /.calc-shell -->
+    </div>
+    </div>
+  </div>
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════════
-     SCREEN 2 - Isolated Try-On Room (Lucy VTON realtime snapshot flow)
-     ════════════════════════════════════════════════════════════════════ -->
+<!-- ════════════════════ SCREEN 2 - the fitting room ════════════════════
+     The order below is the phone's order: mode, camera, the two buttons, then the item and its sizes.
+     Wide screens put the item and the buttons beside the camera (style.css, grid areas). -->
 <div id="screen-fitting" class="screen">
+    <p class="sr-only" id="focusBar" hidden><span id="focusItemName">-</span></p>
 
-    <!-- ░░ Profile button (Feature 3) - top-right corner, always visible while in
-         the fitting room, not just on the identity gate. Hidden via [hidden] until
-         a user is known (updateProfileButton() in app.js). Fixed position so it
-         stays put regardless of scroll/camera state; z-index sits above the camera
-         stage but below any modal/overlay. ░░ -->
-    <button class="profile-btn" id="profileBtn" type="button" hidden
-            aria-label="פרופיל משתמש · User profile" aria-haspopup="true" data-i18n-aria="profileAria">
-        <span class="profile-btn__initial" id="profileInitial">?</span>
-    </button>
-    <div class="profile-dropdown" id="profileDropdown" role="menu" hidden>
-        <div class="profile-dropdown__identity">
-            <span class="profile-dropdown__avatar" id="profileAvatar">?</span>
-            <strong class="profile-dropdown__name" id="profileName"></strong>
-            <span class="profile-dropdown__email" id="profileEmail"></span>
-        </div>
-        <div class="profile-dropdown__divider"></div>
-        <div class="profile-dropdown__measurements">
-            <!-- The "גיל" row lived here. It rendered a stored age for a visitor who was
-                 never asked for one - the phantom field in the bug report. Removed with
-                 the rest of the age plumbing; see the "AGE - REMOVED" note in app.js. -->
-            <div class="profile-dropdown__row">
-                <span class="profile-dropdown__label" data-i18n="profileLabelHeight">גובה:</span>
-                <span class="profile-dropdown__value" id="profileHeight"></span>
-            </div>
-            <div class="profile-dropdown__row">
-                <span class="profile-dropdown__label" data-i18n="profileLabelWeight">משקל:</span>
-                <span class="profile-dropdown__value" id="profileWeight"></span>
-            </div>
-            <div class="profile-dropdown__row">
-                <span class="profile-dropdown__label" data-i18n="profileLabelSize">מידה:</span>
-                <span class="profile-dropdown__value" id="profileSize"></span>
-            </div>
-        </div>
-        <div class="profile-dropdown__divider"></div>
-        <button class="profile-dropdown__logout" id="profileLogoutBtn" type="button" data-i18n="profileLogout">התנתקות</button>
-    </div>
+    <div class="fitting-container">
 
-    <!-- app-header now comes BEFORE .focus-bar in DOM order (was after) - the
-         header is the primary, always-sticky chrome; the focus-bar is a
-         subordinate status strip that scrolls normally and passes behind it.
-         With .focus-bar no longer sticky (style.css), document order is what
-         determines resting stacking order for two plain in-flow blocks - the
-         old order rendered the "measuring: X" strip ABOVE the PEAR logo/
-         controls at the top of the page, which is backwards for a strip
-         whose whole point is being subordinate to the main header. -->
-    <div class="app-header">
-        <!-- Nav zone (start / right in RTL): storefront + edit-measurements. -->
-        <div class="app-header__nav">
-        <!-- Fullscreen / Expand segmented switch - was "Back to Store" (navigated away
-             from the fitting room mid-session, which is exactly what we don't want a
-             shopper doing). Apple Liquid Glass segmented control, matching the same
-             sliding-thumb architecture now shared with .lang-switch: a translucent thumb
-             behind two icon segments (Normal / Fullscreen). Click either half, or press-and-drag the
-             thumb - both call requestFullscreen()/exitFullscreen() (setupFullscreenToggle()
-             in app.js), which also feature-detects the Fullscreen API and cleanly hides
-             this control on any browser/embed that can't support it, rather than leaving
-             a dead control in the header. role="switch" (not two nested buttons/radios) -
-             it IS fundamentally a single boolean toggle, just presented as two segments. -->
-        <button type="button" class="fs-switch" id="fullscreenToggleBtn" role="switch" aria-checked="false"
-                aria-label="מסך מלא · Full screen" title="מסך מלא" data-i18n-aria="fullscreenToggleAria" data-i18n-title="fullscreenTitle">
-            <span class="fs-switch__seg fs-switch__seg--normal is-active" aria-hidden="true">
-                <svg class="fs-switch__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M8 4v3a2 2 0 0 1-2 2H3"/>
-                    <path d="M16 4v3a2 2 0 0 0 2 2h3"/>
-                    <path d="M8 20v-3a2 2 0 0 0-2-2H3"/>
-                    <path d="M16 20v-3a2 2 0 0 1 2-2h3"/>
-                </svg>
-            </span>
-            <span class="fs-switch__seg fs-switch__seg--full" aria-hidden="true">
-                <svg class="fs-switch__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 4H6a2 2 0 0 0-2 2v3"/>
-                    <path d="M15 4h3a2 2 0 0 1 2 2v3"/>
-                    <path d="M9 20H6a2 2 0 0 1-2-2v-3"/>
-                    <path d="M15 20h3a2 2 0 0 0 2-2v-3"/>
-                </svg>
-            </span>
-            <span class="fs-switch__thumb" aria-hidden="true"></span>
-        </button>
-        <!-- Edit Measurements - always visible in the fitting room so a returning
-             visitor whose profile was applied automatically (see routeUser in
-             app.js) can jump back and correct it without hunting for it. -->
-        <button class="btn-edit-measurements" id="btn-edit-measurements" type="button"
-                aria-label="עריכת מידות · Edit measurements" data-i18n-aria="editMeasurementsAria">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-                 stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 20h9"/>
-                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-            </svg>
-            <span data-i18n="editMeasurementsLabel">עריכת מידות</span>
-        </button>
-        </div><!-- /.app-header__nav -->
-
-        <!-- Brand lockup (centre): logo + PEAR wordmark/subtitle as ONE real flex
-             row (not position:absolute) - a genuine flex sibling of nav/actions,
-             so ordinary space-between + min-width:0 keeps it from ever overlapping
-             them; no geometric-collision edge cases to reason about.
-             Logo is FIRST in DOM order, so in this RTL document it renders at the
-             lockup's visual RIGHT edge - i.e. to the right of "PEAR" / the
-             subtitle - vertically centred via align-items:center (style.css). -->
-        <div class="app-header__brand-lockup">
-            <img class="brand-mark" src="/pear-logo.png" alt="PEAR Logo" decoding="async">
-            <span class="app-header__titles">
-                <span class="app-header__brand">PEAR</span>
-                <!-- CONTENT CLEANUP: dropped the "· Lucy VTON" provider suffix -->
-                <span class="app-header__sub" data-i18n="appHeaderSub">חדר הלבשה וירטואלי</span>
-            </span>
-        </div>
-
-        <!-- Actions zone (end / left in RTL): cart + engine status dot -->
-        <div class="app-header__actions">
-        <button class="cart-btn" id="cartBtn" type="button" aria-label="סל קניות · Shopping cart" data-i18n-aria="cartBtnAria">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M6 8h12l-1 11.5a1.5 1.5 0 0 1-1.5 1.4H8.5A1.5 1.5 0 0 1 7 19.5L6 8Z"></path>
-                <path d="M9 8V6.4a3 3 0 0 1 6 0V8"></path>
-            </svg>
-            <span class="cart-btn__count is-empty" id="cartCount">0</span>
-        </button>
-        <!-- Cart dropdown - mirrors the HOST store's real cart (Full Bi-directional
-             Cart Sync: PEAR_CART_REQUEST_SYNC / PEAR_CART_SYNC / PEAR_REMOVE_FROM_CART
-             in app.js <-> pear-widget.js). Anchored to .app-header__actions
-             (position:relative in style.css), not fixed like .profile-dropdown,
-             since #cartBtn itself sits in normal document flow, not a fixed corner. -->
-        <div class="cart-dropdown" id="cartDropdown" role="menu" aria-label="סל קניות · Shopping cart" data-i18n-aria="cartAria" hidden>
-            <!-- Heading is bound STRICTLY to the active language (one data-i18n node,
-                 no bilingual "· English" partner span). The partner-span pattern used
-                 elsewhere in this file is a deliberate design accent on wide, static
-                 labels; inside this narrow 280px popover it rendered "הסל שלך · Your
-                 cart" as one run-on line that wrapped and collided with the list
-                 below it, so this heading opts out of that pattern entirely. -->
-            <div class="cart-dropdown__head">
-                <strong data-i18n="cartDropdownTitle">הסל שלך</strong>
-                <span class="cart-dropdown__count" id="cartHeadCount"></span>
-            </div>
-            <p class="cart-dropdown__empty" id="cartEmpty" data-i18n="cartDropdownEmpty">הסל ריק</p>
-            <div class="cart-dropdown__list" id="cartList"></div>
-        </div>
-        <span class="app-header__engine" id="engineBadge" title="מנוע" data-i18n-title="engineTitle">●</span>
-        </div><!-- /.app-header__actions -->
-    </div>
-
-    <!-- Pear-green product-isolation status bar (focus mode only) -->
-    <div class="focus-bar" id="focusBar" hidden>
-        <span class="focus-bar__dot"></span>
-        <span class="focus-bar__text"><span data-i18n="focusBarPrefix">מדידת פריט ממוקדת:</span> <strong id="focusItemName">-</strong></span>
-        <span class="focus-bar__badge" id="focusSizeBadge"></span>
-    </div>
-
-    <div class="container fitting-container">
-        <h2 class="personal-title"><span data-i18n="personalTitlePrefix">ככה המידה</span> <span id="final-size-text"></span> <span data-i18n="personalTitleSuffix">נראית עליך</span></h2>
-
-        <!-- Active garment chip -->
-        <div class="active-garment" id="activeGarment" hidden>
-            <div class="active-garment__media" id="activeGarmentMedia"></div>
-            <div class="active-garment__meta">
-                <span class="active-garment__eyebrow"><span data-i18n="activeGarmentEyebrow">פריט נמדד</span> <span data-i18n-hide-on-en>· Now fitting</span></span>
-                <strong class="active-garment__name" id="activeGarmentName">-</strong>
-                <span class="active-garment__type" id="activeGarmentType"></span>
-            </div>
-
-            <!-- Liquid Glass asset-preparation overlay. Covers the whole chip (not just
-                 the thumbnail) while the front/back pair is still being verified and
-                 preloaded, so the shopper is never shown an asset we have not validated
-                 - see the "Asset Readiness Progress" block in app.js for why that photo
-                 used to be visible and what replaced it. Driven entirely from
-                 assetPrepRender(); `hidden` here is the resting state. The counter's
-                 leading text node is what app.js rewrites, so the "%" sign below must
-                 stay a separate child element or it gets overwritten with it. -->
-            <div class="ag-prep" id="agPrep" hidden role="progressbar"
-                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                <span class="ag-prep__sheen" aria-hidden="true"></span>
-                <span class="ag-prep__readout"><span class="ag-prep__pct" id="agPrepPct">0<i class="ag-prep__sign">%</i></span></span>
-                <span class="ag-prep__copy">
-                    <span class="ag-prep__phase" id="agPrepPhase" aria-live="polite" data-i18n="agPrepVerifying">מאמתים את תמונות הבגד · Verifying garment assets</span>
-                    <span class="ag-prep__track"><i class="ag-prep__fill" id="agPrepFill"></i></span>
-                </span>
+        <!-- Live / photo. The gender switch's track and gestures (setupGenderSwitch). Locked while a session runs. -->
+        <div class="fit-mode-wrap">
+            <div class="gender-toggle liquid-glass-track fit-mode-toggle" id="fitModeToggle" role="radiogroup" aria-label="מצב מדידה" data-i18n-aria="fitModeAria" data-active="live">
+                <span class="liquid-glass-pill" aria-hidden="true"></span>
+                <button class="gender-option fit-mode-tab is-active" type="button" role="radio" aria-checked="true" data-mode="live"><span data-i18n="fitModeLive">וידאו חי</span></button>
+                <button class="gender-option fit-mode-tab" type="button" role="radio" aria-checked="false" data-mode="photo"><span data-i18n="fitModePhoto">תמונה</span></button>
             </div>
         </div>
 
-        <!-- ░░ Camera stage ░░ -->
         <div class="camera-card" id="cameraCard">
-            <span class="camera-card__live" id="liveBadge"><i></i>LIVE</span>
-
-            <!-- Flip front/rear camera - floating glass control, preview only
-                 (hidden during the billed live session). -->
-            <button class="camera-card__flip" id="flipCamBtn" type="button"
-                    aria-label="הפוך מצלמה · Flip camera" title="הפוך מצלמה" data-i18n-aria="flipCamAria" data-i18n-title="flipCamTitle">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
-                    <path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/>
-                    <circle cx="12" cy="12" r="3"/>
-                    <path d="m18 22-3-3 3-3"/>
-                    <path d="m6 2 3 3-3 3"/>
-                </svg>
-            </button>
-
-            <!-- Self-timer - the flip button's twin in the opposite top corner, preview only.
-                 Off by default; 3/5/10s arm a countdown on the next go-live (see "CAMERA GUIDE +
-                 SELF-TIMER" in app.js). The choice is a per-viewer convenience (localStorage). -->
-            <div class="cam-timer" id="camTimer">
-                <button class="camera-card__timer" id="timerBtn" type="button" aria-haspopup="true"
-                        aria-expanded="false" aria-controls="timerMenu"
-                        aria-label="טיימר לפני המדידה · Timer before the fitting" data-i18n-aria="timerAria">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M10 2h4"/>
-                        <path d="M12 14l3-3"/>
-                        <circle cx="12" cy="14" r="8"/>
-                    </svg>
-                    <span class="camera-card__timer-val" id="timerBtnVal" hidden></span>
-                </button>
-                <div class="cam-timer__menu" id="timerMenu" hidden>
-                    <span class="cam-timer__title" data-i18n="timerMenuTitle">טיימר</span>
-                    <div class="cam-timer__track" id="timerTrack" role="radiogroup" aria-label="טיימר · Timer" data-i18n-aria="timerAria">
-                        <span class="cam-timer__pill" aria-hidden="true"></span>
-                        <button type="button" class="cam-timer__opt" role="radio" data-timer="0" aria-checked="true"><span data-i18n="timerOff">כבוי</span></button>
-                        <button type="button" class="cam-timer__opt" role="radio" data-timer="3" aria-checked="false"><b>3</b><small data-i18n="timerSecShort">שנ׳</small></button>
-                        <button type="button" class="cam-timer__opt" role="radio" data-timer="5" aria-checked="false"><b>5</b><small data-i18n="timerSecShort">שנ׳</small></button>
-                        <button type="button" class="cam-timer__opt" role="radio" data-timer="10" aria-checked="false"><b>10</b><small data-i18n="timerSecShort">שנ׳</small></button>
+            <!-- Timer and camera flip share one row, so they are level at every size. -->
+            <div class="cam-tools">
+                <div class="cam-timer" id="camTimer">
+                    <button class="cam-tool camera-card__timer" id="timerBtn" type="button" aria-haspopup="true"
+                            aria-expanded="false" aria-controls="timerMenu" aria-label="טיימר לפני המדידה" data-i18n-aria="timerAria">
+                        <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 2.5h4M12 14l3-3"/><circle cx="12" cy="14" r="7.5"/></svg>
+                        <span class="camera-card__timer-val" id="timerBtnVal" hidden></span>
+                    </button>
+                    <div class="cam-timer__menu" id="timerMenu" hidden>
+                        <div class="cam-timer__track" id="timerTrack" role="radiogroup" aria-label="טיימר לפני המדידה" data-i18n-aria="timerAria">
+                            <span class="cam-timer__pill" aria-hidden="true"></span>
+                            <button type="button" class="cam-timer__opt" role="radio" data-timer="0" aria-checked="true"><span data-i18n="timerOff">כבוי</span></button>
+                            <button type="button" class="cam-timer__opt" role="radio" data-timer="3" aria-checked="false"><b>3</b><small data-i18n="timerSecShort">שנ׳</small></button>
+                            <button type="button" class="cam-timer__opt" role="radio" data-timer="5" aria-checked="false"><b>5</b><small data-i18n="timerSecShort">שנ׳</small></button>
+                            <button type="button" class="cam-timer__opt" role="radio" data-timer="10" aria-checked="false"><b>10</b><small data-i18n="timerSecShort">שנ׳</small></button>
+                        </div>
                     </div>
-                    <span class="cam-timer__help" data-i18n="timerHelp">גררו או הקישו לבחירה</span>
                 </div>
+                <button class="cam-tool camera-card__flip" id="flipCamBtn" type="button" aria-label="החלפת מצלמה" title="החלפת מצלמה" data-i18n-aria="flipCamAria" data-i18n-title="flipCamTitle">
+                    <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 10a7.8 7.8 0 0 1 13.6-3.2L20 9M19.5 14a7.8 7.8 0 0 1-13.6 3.2L4 15"/><path d="M20 4.5V9h-4.5M4 19.5V15h4.5"/></svg>
+                </button>
             </div>
 
-            <!-- ░░ Colour swatches - the only floating gallery control on the live stage ░░
-                 #productSwatches - colour bubbles, shown only when the ACTIVE item has 2+
-                 variants; picking one hot-swaps the same WebRTC session in place (no
-                 reconnect, no new token). The old vertical perspective / AI-mode rail and
-                 the "AI source" preview panel were removed - AI Combined is now the sole,
-                 hardcoded try-on mode, applied automatically with no on-screen picker. -->
+            <!-- Colours of the active item, when it has more than one. -->
             <div class="product-gallery" id="productGallery">
-                <div class="product-swatches" id="productSwatches" role="radiogroup"
-                     aria-label="צבע · Colour" hidden data-i18n-aria="swatchesAria"></div>
+                <div class="product-swatches" id="productSwatches" role="radiogroup" aria-label="צבע" hidden data-i18n-aria="swatchesAria"></div>
             </div>
-
             <video id="webcam" playsinline autoplay muted></video>
-            <!-- hidden source video carrying the Lucy-VTON-edited realtime stream -->
             <video id="aiVideo" playsinline autoplay muted></video>
-            <!-- Lower-body compositing guard (config.js LOWER_BODY_GUARD_ENABLED, default OFF -
-                 see its comment there before turning this on). ADDITIVE ONLY: stacked above
-                 #aiVideo, transparent everywhere except the bottom guarded band, pointer-events
-                 disabled so it never intercepts a click/gesture meant for the video beneath it
-                 or the swatch strip above it. #aiVideo itself is completely untouched by this -
-                 it keeps playing exactly as before; this only ever paints on top of it. -->
+            <!-- LOWER BODY GUARD (drawn by app.js, paused behind LOWER_BODY_GUARD_ENABLED): sits in the DOM
+                 between the two videos and the result so it paints over #aiVideo without a z-index of its
+                 own; the opaque #resultCanvas covers it once a session ends. -->
             <canvas id="lowerBodyGuard" aria-hidden="true"></canvas>
-            <!-- the frozen "masterpiece" snapshot is painted here -->
             <canvas id="resultCanvas"></canvas>
 
-            <!-- strict 8-second live countdown - the visible token kill-clock.
-                 Shown only while .show-live; ticks 8→1 then auto-freezes. -->
             <div class="live-countdown" id="liveCountdown" hidden aria-live="polite">
                 <span class="live-countdown__num" id="liveCountdownNum">8</span>
-                <span class="live-countdown__label"><span data-i18n="liveCountdownLabel">שניות</span> <span data-i18n-hide-on-en>· sec</span></span>
+                <span class="live-countdown__label" data-i18n="liveCountdownLabel">שניות</span>
             </div>
-
-            <!-- Self-timer countdown - the whole stage, big enough to read from across the room.
-                 Over the RAW preview on purpose: its job is to let the shopper frame themselves,
-                 so while it runs the loading overlay (and its frosted camera) is set aside by
-                 .is-counting - see style.css "Camera guide + self-timer". -->
+            <!-- The self-timer's stage; its zero is the start of the fitting (runGoCountdown). -->
             <div class="go-countdown" id="goCountdown" hidden aria-live="assertive">
                 <div class="go-countdown__dial">
                     <svg class="go-countdown__ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -636,30 +352,14 @@
                 </div>
                 <p class="go-countdown__hint" id="goCountdownHint" data-i18n="countdownHint">התרחקו עד שכל הגוף בפריים</p>
             </div>
-
-            <!-- Body-presence prompt. Shown ONLY while the presence gate is waiting for the
-                 shopper to step into frame (see awaitBodyPresence in app.js) and torn down
-                 on every exit path from it. Decart conditions on the frame it is handed and
-                 the session is capped at 5s, so opening one while nobody is in shot spends
-                 the whole billed window on a garment fitted to an empty room - this is the
-                 message that explains the wait instead of leaving the button feeling dead.
-
-                 STEP-BACK GUIDE. The old static dashed pill said "stand here" but never said
-                 HOW - and the gate's commonest miss is a shopper too CLOSE (hips/knees cropped
-                 off the bottom), not one who is absent. This shows the fix as motion: an
-                 outlined figure too big for the frame steps back until it fits, the frame
-                 locks green, a tee + shorts draw on, the arms open to check the fit. 3.5s loop,
-                 style.css "Step-back guide". Every SVG shares one 170x260 viewBox so the layers
-                 register exactly; each MOVING part is its own HTML wrapper, because a transform
-                 on an SVG child is main-thread paint in most engines while one on an HTML
-                 element is composited. The figure is drawn at (25,30) in a 120x200 space. -->
+            <!-- Shown while the presence gate waits for a body, and again if the shopper leaves the frame:
+                 a figure steps back inside a frame until the outfit locks on. pointer-events none, so it
+                 never covers the stop button. Wording follows the commonest miss: too close. -->
             <div class="presence-overlay" id="presenceOverlay" hidden aria-live="polite">
                 <div class="presence-guide" aria-hidden="true">
                     <div class="pg-glass"></div>
                     <div class="pg-glow"></div>
                     <svg class="pg-frame" viewBox="0 0 170 260" focusable="false">
-                        <!-- pathLength 696 = 58 whole 12-unit dash periods, so the 6/6 dash tiles
-                             the pill seamlessly where the path closes -->
                         <rect x="1.5" y="1.5" width="167" height="257" rx="83.5" pathLength="696"/>
                     </svg>
                     <div class="pg-figure">
@@ -701,105 +401,60 @@
                         </div>
                     </div>
                 </div>
-                <p class="presence-overlay__text">
-                    <span class="presence-overlay__primary" data-i18n="presencePrompt">נא להתרחק כדי להציג גוף מלא</span>
-                    <span class="presence-overlay__secondary" data-i18n-hide-on-en lang="en" dir="ltr">Please step back to fit full body</span>
-                </p>
+                <p class="presence-overlay__text" data-i18n="presencePrompt">נא להתרחק כדי להציג גוף מלא</p>
             </div>
-
-            <!-- luxury AI scanning overlay - the LOADING state. Stays visible from go-live
-                 until Model Ready (see the state-transition comment on startBillingWindow()
-                 in app.js), not just while an image is mid-process. -->
+            <!-- Loading: the hanger swings on the mark. #scanSub is elapsed time, or the preload's progress. -->
             <div class="scan-overlay" id="scanOverlay" hidden>
-                <div class="scan-overlay__lines"></div>
                 <div class="pear-loader" aria-hidden="true">
-                    <img class="pear-loader__fruit" src="/pear-logo.png" alt="" width="48">
-                    <div class="pear-loader__shadow"></div>
+                    <svg class="pear-loader__mark" viewBox="0 0 1110 1586" focusable="false"><use href="#pmPear"/><use href="#pmLetter"/><use href="#pmLeaf"/><use class="pear-loader__hanger" href="#pmHanger"/></svg>
                 </div>
-                <!-- Progressive onboarding copy - cycled by startScanTimer()/updateScanTimer()
-                     in app.js (step back into frame → calibrating → fitting the garment) so the
-                     shopper always knows what's happening and how to help. #scanStepText is
-                     driven entirely from JS (via t()), not data-i18n, so a language toggle
-                     mid-cycle can't stomp the currently-shown step; the text below is only the
-                     pre-JS fallback. min-height on .scan-overlay__text (style.css) reserves room
-                     for the longest step so switching between them never shifts the loader. -->
-                <div class="scan-overlay__text"><span id="scanStepText" data-i18n="scanStepFrame">קח כמה צעדים אחורה שיראו אותך בבירור</span><span class="dots"><i>.</i><i>.</i><i>.</i></span></div>
-                <!-- CONTENT CLEANUP: generic, provider-free copy - never names the underlying
-                     AI vendor/model. Ticking mm:ss elapsed counter is written here every
-                     second by startScanTimer()/updateScanTimer() in app.js for as long as
-                     the loading phase lasts; "00:00" is just the pre-JS default. -->
+                <div class="scan-overlay__text"><span id="scanStepText" data-i18n="scanStepFrame">התרחקו מעט, כדי שנראה אתכם מהראש ועד הרגליים</span></div>
                 <div class="scan-overlay__sub" id="scanSub">00:00</div>
             </div>
 
             <div class="camera-card__placeholder" id="camPlaceholder">
-                <div class="camera-card__icon"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8.6A2.6 2.6 0 0 1 6.6 6h1.5l1.2-1.7a1.6 1.6 0 0 1 1.3-.7h2.8a1.6 1.6 0 0 1 1.3.7L15.9 6h1.5A2.6 2.6 0 0 1 20 8.6v7.8a2.6 2.6 0 0 1-2.6 2.6H6.6A2.6 2.6 0 0 1 4 16.4z"/><circle cx="12" cy="12.4" r="3.4"/></svg></div>
-                <p data-i18n="camPlaceholderText">כדי להתחיל במדידה, נשמח לקבל גישה למצלמה. אל דאגה, הצילום משמש למדידת מידות הגוף בלבד ואינו נשמר בשרתים שלנו.</p>
-                <button class="btn-primary" id="startCamBtn" data-i18n="startCamBtn">הפעלת מצלמה לתחילת מדידה</button>
+                <svg class="camera-card__figure" viewBox="0 0 170 260" aria-hidden="true" focusable="false">
+                    <path d="M30 12H12V34M140 12h18v22M30 248H12v-22M140 248h18v-22"/>
+                    <circle cx="85" cy="49" r="13"/>
+                    <path d="M74 73h22q7 0 7 7v66l-1 70q0 5-5 5h-3q-5 0-5-5v-59q-4-10-8 0v59q0 5-5 5h-3q-5 0-5-5l-1-70V80q0-7 7-7Z"/>
+                    <path d="M61 79q-7 2-7 9v47q0 5 5 5M109 79q7 2 7 9v47q0 5-5 5"/>
+                </svg>
+                <p data-i18n="camPlaceholderText">כדי למדוד נבקש גישה למצלמה. הצילום משמש למדידה בלבד ואינו נשמר בשרתים שלנו.</p>
             </div>
-
-            <!-- Camera guide - between "open the camera" and the camera, once per room load.
-                 Step 1 is the one the render depends on: it can only dress the body it sees. -->
+            <!-- What to do before the camera opens: once per room load, its button opens the camera. -->
             <div class="cam-guide" id="camGuide" hidden role="dialog" aria-labelledby="camGuideTitle">
                 <div class="cam-guide__panel">
-                    <h3 class="cam-guide__title" id="camGuideTitle" data-i18n="camGuideTitle">לפני שמתחילים</h3>
-                    <p class="cam-guide__sub" data-i18n="camGuideSub">שלושה צעדים קטנים לתוצאה הכי מדויקת</p>
+                    <h2 class="cam-guide__title" id="camGuideTitle" data-i18n="camGuideTitle">לפני שמתחילים</h2>
                     <ol class="cam-guide__steps">
                         <li class="cam-guide__step cam-guide__step--key" style="--i:0">
-                            <span class="cam-guide__ico" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                    <path class="cg-corners" d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><circle cx="12" cy="6.6" r="1.7"/>
-                                    <path d="M12 9.2v5.2M9.2 11.6h5.6M12 14.4l-2.2 4.2M12 14.4l2.2 4.2"/>
-                                </svg>
-                            </span>
-                            <span class="cam-guide__copy"><strong data-i18n="camGuideStep1Title">כל הגוף בפריים</strong>
-                                <span data-i18n="camGuideStep1">התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים. אם חלק מהגוף לא בתמונה, התוצאה לא תהיה מלאה ומדויקת.</span></span>
+                            <strong data-i18n="camGuideStep1Title">כל הגוף בפריים</strong>
+                            <span data-i18n="camGuideStep1">התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים.</span>
                         </li>
                         <li class="cam-guide__step" style="--i:1">
-                            <span class="cam-guide__ico" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="4"/><path class="cg-rays" d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>
-                                </svg>
-                            </span>
-                            <span class="cam-guide__copy"><strong data-i18n="camGuideStep2Title">מכשיר יציב ואור מלפנים</strong>
-                                <span data-i18n="camGuideStep2">הניחו את המכשיר במקום יציב, ועמדו כשהאור מולכם ולא מאחוריכם.</span></span>
+                            <strong data-i18n="camGuideStep2Title">מכשיר יציב ואור מלפנים</strong>
+                            <span data-i18n="camGuideStep2">הניחו את המכשיר במקום יציב, ועמדו כשהאור מולכם.</span>
                         </li>
                         <li class="cam-guide__step" style="--i:2">
-                            <span class="cam-guide__ico" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M10 2h4"/><path class="cg-hand" d="M12 14l3-3"/><circle cx="12" cy="14" r="8"/>
-                                </svg>
-                            </span>
-                            <span class="cam-guide__copy"><strong data-i18n="camGuideStep3Title">טיימר להתמקמות</strong>
-                                <span data-i18n="camGuideStep3">צריכים זמן להתרחק? לחצו על הטיימר בפינת המצלמה ובחרו 3, 5 או 10 שניות.</span></span>
+                            <strong data-i18n="camGuideStep3Title">זמן להתמקם</strong>
+                            <span data-i18n="camGuideStep3">בטיימר שבפינת המצלמה אפשר לבחור 3, 5 או 10 שניות.</span>
                         </li>
                     </ol>
-                    <button class="btn-primary cam-guide__go" id="camGuideGo" type="button" data-i18n="camGuideGo">הבנתי, פתחו מצלמה</button>
+                    <button class="btn btn-primary cam-guide__go" id="camGuideGo" type="button" data-i18n="camGuideGo">פתיחת המצלמה</button>
                 </div>
             </div>
-
-            <div class="camera-card__error" id="camError" hidden></div>
-
-            <!-- ░░ Adult/kids size-mismatch card - proactive counterpart to the
-                 goLive() gate. Shown whenever the shopper's resolved profile size
-                 category is incompatible with the active garment (see
-                 updateSizeMismatchUI() in app.js), including a returning shopper who
-                 never saw the Screen 1 form at all. ░░ -->
+            <div class="camera-card__error" id="camError" role="alert" hidden></div>
+            <!-- The store's age group for the garment contradicts the shopper's own size category
+                 (hasSizeCategoryMismatch). goLive() refuses on the same condition; this is only the message. -->
             <div class="camera-card__size-mismatch" id="sizeMismatchView" hidden>
                 <p class="camera-card__size-mismatch-text" id="sizeMismatchText"></p>
-                <button class="btn-primary camera-card__size-mismatch-cta" id="sizeMismatchUpdateBtn" type="button" data-i18n="sizeMismatchUpdateBtn">עדכן מידות · Update Profile Sizes</button>
+                <button class="btn btn-primary camera-card__size-mismatch-cta" id="sizeMismatchUpdateBtn" type="button" data-i18n="sizeMismatchUpdateBtn">עדכון מידות</button>
             </div>
-
-            <!-- ░░ Photo mode (setupFitMode() in app.js, POST /api/photo-tryon) - the still
-                 path beside the live one. Everything here is inert in live mode (the
-                 default): the layer and the gallery button only show on
-                 .camera-card.is-photo-mode, and the gallery button only once the camera
-                 is open (.live). The result is a STILL and is never shown over a live
-                 session - the mode cannot change while one runs (CLAUDE.md §2.9). ░░ -->
+            <!-- Photo mode's own layer: a finished picture and its actions, cleared on the way back to live. -->
             <div class="photo-fit" id="photoFit">
                 <img class="photo-fit__result" id="photoFitResult" alt="" data-i18n-alt="photoFitResultAlt" hidden>
                 <div class="photo-fit__busy" id="photoFitBusy" role="status" hidden>
                     <span class="photo-fit__spinner" aria-hidden="true"></span>
-                    <span data-i18n="photoFitBusy">מלבישים את הבגד על התמונה…</span>
+                    <span data-i18n="photoFitBusy">מלבישים את הפריט על התמונה</span>
                 </div>
                 <div class="photo-fit__actions" id="photoFitActions" hidden>
                     <a class="photo-fit__btn" id="photoFitDownload" download="pear-look.png" data-i18n="photoFitDownload">הורדה</a>
@@ -811,123 +466,89 @@
             </button>
             <input type="file" id="photoFitInput" accept="image/*,.heic,.heif" hidden>
         </div>
-
-        <!-- ░░ Live / photo mode switch - the gender switch's liquid glass (same classes, the
-             same press-and-drag layer: setupGenderSwitch() runs both). Live is the default
-             and the mode is locked while a live session runs. ░░ -->
-        <div class="fit-mode-wrap">
-            <div class="gender-toggle liquid-glass-track fit-mode-toggle" id="fitModeToggle" role="radiogroup" aria-label="מצב מדידה" data-i18n-aria="fitModeAria" data-active="live">
-                <span class="liquid-glass-pill" aria-hidden="true"></span>
-                <button class="gender-option fit-mode-tab is-active" type="button" role="radio" aria-checked="true" data-mode="live">
-                    <svg class="gender-option__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.5" y="4" width="9" height="8" rx="1.5"/><path d="M10.5 7l4-2.2v6.4l-4-2.2"/></svg>
-                    <span data-i18n="fitModeLive">לייב</span>
-                </button>
-                <button class="gender-option fit-mode-tab" type="button" role="radio" aria-checked="false" data-mode="photo">
-                    <svg class="gender-option__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 5h2.5L6 3h4l1.5 2H14v8H2z"/><circle cx="8" cy="8.7" r="2.3"/></svg>
-                    <span data-i18n="fitModePhoto">תמונה</span>
-                </button>
-            </div>
-        </div>
-        <p class="fit-mode-hint" id="fitModeHint" data-i18n="fitModePhotoHint" hidden>תמונה אחת, כל הגוף בפריים מהראש ועד כפות הרגליים, עומדים ישר מול המצלמה</p>
-
         <!-- ░░ Live try-on controls ░░ -->
+        <p class="fit-mode-hint" id="fitModeHint" data-i18n="fitModePhotoHint" hidden>עמדו ישר מול המצלמה, כשכל הגוף בפריים.</p>
+        <!-- One place for the next step: open the camera, then start or stop the fitting. The cart button
+             beside it is the same button in outline. -->
         <div class="cam-controls">
-            <button class="btn-capture" id="captureBtn" disabled>
-                <span class="btn-capture__icon"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6.5" width="12.5" height="11" rx="2.6"/><path d="M15.5 10.4 20.4 7.8v8.4l-4.9-2.6z"/></svg></span>
-                <span class="btn-capture__label" data-i18n="captureBtnLabel">מתחילים במדידה</span>
-                <span class="btn-capture__en" data-i18n-hide-on-en>Go Live</span>
+            <button class="btn btn-primary" id="startCamBtn" type="button" data-i18n="startCamBtn">הפעלת המצלמה</button>
+            <button class="btn btn-primary btn-capture" id="captureBtn" type="button" disabled>
+                <span class="btn-capture__icon" hidden></span>
+                <span class="btn-capture__label" data-i18n="captureBtnLabel">התחלת מדידה</span>
+                <span class="btn-capture__en" hidden></span>
             </button>
-            <!-- #retakeBtn now lives inside the unified .pear-interaction-pod below -->
         </div>
-
-        <!-- ░░ Add to Cart - high-end morphing action (spinner → fly → checkmark) ░░ -->
         <div class="add-cart-row">
-            <button class="btn-add-cart" id="addToCartBtn" type="button" aria-label="הוסף לסל" data-i18n-aria="addToCartAria">
-                <span class="bac__label">
-                    <span class="bac__icon" aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5.5v13M5.5 12h13"/></svg></span>
-                    <span data-i18n="addToCartLabel">הוסף לסל</span> <span class="bac__en" data-i18n-hide-on-en>Add to Cart</span>
-                </span>
+            <button class="btn btn-outline btn-add-cart" id="addToCartBtn" type="button" aria-label="הוספה לסל" data-i18n-aria="addToCartAria">
+                <span class="bac__label" data-i18n="addToCartLabel">הוספה לסל</span>
                 <span class="bac__spinner" aria-hidden="true"></span>
                 <span class="bac__check" aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12.6l4.3 4.3 8.7-9.4"/></svg></span>
             </button>
         </div>
 
-        <!-- ░░ Catalog (only when entering WITHOUT a focused product) ░░ -->
+        <!-- The item, its size and the way back to the measurements. -->
+        <div class="fit-title">
+            <h1 class="personal-title"><span data-i18n="personalTitlePrefix">כך נראית עליכם מידה</span> <bdi id="final-size-text"></bdi> <span data-i18n="personalTitleSuffix"></span></h1>
+            <button class="btn btn-outline btn-edit" id="btn-edit-measurements" type="button">
+                <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l1.1-4.4L16.4 4.3a1.6 1.6 0 0 1 2.3 0l1 1a1.6 1.6 0 0 1 0 2.3L8.4 18.9 4 20ZM14.2 6.5l3.3 3.3"/></svg>
+                <span data-i18n="editMeasurementsLabel">עריכת מידות</span>
+            </button>
+        </div>
+        <div class="active-garment" id="activeGarment" hidden>
+            <div class="active-garment__media" id="activeGarmentMedia"></div>
+            <div class="active-garment__meta">
+                <strong class="active-garment__name" id="activeGarmentName">-</strong>
+                <span class="active-garment__type" id="activeGarmentType"></span>
+            </div>
+            <!-- ASSET-PREP: covers the row while the garment photos are being verified; the % sign is its own
+                 node so the number can be written without rebuilding it (assetPrepRender in app.js). -->
+            <div class="ag-prep" id="agPrep" hidden role="progressbar"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="ag-prep__copy">
+                    <span class="ag-prep__phase" id="agPrepPhase" aria-live="polite" data-i18n="agPrepVerifying">טוענים את תמונות הפריט</span>
+                    <span class="ag-prep__pct" id="agPrepPct">0<i class="ag-prep__sign">%</i></span>
+                </span>
+                <span class="ag-prep__track"><i class="ag-prep__fill" id="agPrepFill"></i></span>
+            </div>
+        </div>
+        <!-- end of the item row; the sizes are inserted right after it (injectSizeSelector) -->
+
         <section class="catalog-panel" id="catalogPanel" hidden>
-            <h3 class="catalog-title" data-i18n="catalogTitle">בחר בגד מהקטלוג</h3>
+            <h2 class="section-title" data-i18n="catalogTitle">בחירת בגד מהקטלוג</h2>
             <div class="catalog-grid" id="catalogGrid"></div>
         </section>
 
-        <!-- ░░ Complete the Look - cross-category recommendations ░░ -->
+        <!-- Shown only when the store really has a matching piece (renderCompleteTheLook). -->
         <section class="complete-look" id="completeLook" hidden>
-            <div class="complete-look__head">
-                <h3 class="cl-title"><span data-i18n="clTitle">השלמת הלוק</span> <span data-i18n-hide-on-en>· Complete the Look</span></h3>
-                <p class="cl-sub" id="clSub"></p>
+            <div class="section-head">
+                <h2 class="section-title" data-i18n="clTitle">השלמת הלוק</h2>
+                <p class="section-sub" id="clSub"></p>
             </div>
-            <!-- Desktop-only scroll arrows (style.css: .cl-arrow, @media min-width:1024px).
-                 .cl-track-wrap does NOT scroll - only #clTrack does - so the arrows, as its
-                 siblings, stay pinned to the carousel's edges regardless of scroll position
-                 instead of scrolling away with the cards. Hidden on touch/mobile: native
-                 swipe already works there, and floating circular buttons over a touch
-                 carousel just get in the way. -->
             <div class="cl-track-wrap">
-                <!-- SVG chevrons, not "‹"/"›" text: those are Unicode Bidi_Mirrored characters,
-                     so inside this RTL-inheriting page the browser auto-substitutes the
-                     MIRRORED glyph for rendering - "‹" was visually showing as "›" and vice
-                     versa. SVG paths aren't text runs, so they're never subject to the
-                     Unicode Bidi Algorithm and can't flip like this. -->
-                <button class="cl-arrow cl-arrow--prev" id="clArrowPrev" type="button" aria-label="גלול שמאלה · Scroll left" data-i18n-aria="clArrowPrevAria">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M15 6l-6 6 6 6"/>
-                    </svg>
-                </button>
+                <button class="icon-btn cl-arrow cl-arrow--prev" id="clArrowPrev" type="button" aria-label="גלילה שמאלה" data-i18n-aria="clArrowPrevAria"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 6l-6 6 6 6"/></svg></button>
                 <div class="cl-track" id="clTrack"></div>
-                <button class="cl-arrow cl-arrow--next" id="clArrowNext" type="button" aria-label="גלול ימינה · Scroll right" data-i18n-aria="clArrowNextAria">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M9 6l6 6-6 6"/>
-                    </svg>
-                </button>
+                <button class="icon-btn cl-arrow cl-arrow--next" id="clArrowNext" type="button" aria-label="גלילה ימינה" data-i18n-aria="clArrowNextAria"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></button>
             </div>
         </section>
 
-        <!-- ░░ PEAR Live-Action Gallery & Retake Pod - unified glass capsule ░░
-             Retake capsule + horizontal "Live Photo" history (5s VTON clips,
-             captured locally - zero server video cost). ░░ -->
-        <section class="pear-interaction-pod" id="pearGallery" aria-label="גלריית מדידות" hidden data-i18n-aria="pearGalleryAria">
-            <div class="pip-head">
-                <span class="pip-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 4v4h4"></path><path d="M12 8v4l3 2"></path>
-                    </svg>
-                </span>
-                <h3 class="pip-title"><span data-i18n="pipTitle">מדידות קודמות</span> <span data-i18n-hide-on-en>· Previous Fits</span></h3>
-                <button class="pip-retake" id="retakeBtn" type="button">
-                    <span class="pip-retake__icon" aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.2 12a6.8 6.8 0 1 0 2-4.8"/><path d="M4.6 4.6v3.9h3.9"/></svg></span>
-                    <span data-i18n="pipRetakeLabel">מדוד שוב</span>
-                    <span class="pip-retake__en" data-i18n-hide-on-en>Retake</span>
-                </button>
-                <button class="pip-clear" id="galleryClear" type="button" title="נקה גלריה" data-i18n-title="galleryClearTitle" data-i18n="galleryClearLabel">נקה</button>
+        <!-- Previous fittings, kept in this browser. -->
+        <section class="pear-interaction-pod" id="pearGallery" aria-label="מדידות קודמות" hidden data-i18n-aria="pearGalleryAria">
+            <div class="section-head section-head--row">
+                <h2 class="section-title" data-i18n="pipTitle">מדידות קודמות</h2>
+                <button class="link-btn pip-retake" id="retakeBtn" type="button" data-i18n="pipRetakeLabel">מדידה חוזרת</button>
+                <button class="link-btn pip-clear" id="galleryClear" type="button" title="ניקוי המדידות הקודמות" data-i18n-title="galleryClearTitle" data-i18n="galleryClearLabel">ניקוי</button>
             </div>
             <div class="pear-gallery-track" id="galleryTrack"></div>
-
-            <!-- Floating "Compare Looks" pill - slides up when exactly 2 fits are selected -->
-            <button class="pear-compare-bar" id="compareBar" type="button" hidden>
-                <span class="pear-compare-bar__icon" aria-hidden="true">⤢</span>
-                <span data-i18n="compareBarLabel">השוואה בין המראה הנבחר</span>
-                <span class="pear-compare-bar__en" data-i18n-hide-on-en>Compare Looks</span>
-            </button>
+            <button class="btn btn-outline pear-compare-bar" id="compareBar" type="button" hidden data-i18n="compareBarLabel">השוואת המראות שנבחרו</button>
         </section>
 
-        <!-- ░░ Compare Fits - split-screen liquid-glass overlay ░░ -->
         <div class="pear-compare-overlay" id="pearCompare" role="dialog" aria-modal="true" aria-label="השוואת מדידות" hidden data-i18n-aria="pearCompareAria">
             <div class="pcmp__backdrop" data-compare-close></div>
-            <div class="pcmp__panel" role="document" data-sheet="compare">
+            <div class="sheet pcmp__panel" role="document" data-sheet="compare">
                 <div class="drag-indicator" data-sheet-handle aria-hidden="true"></div>
-                <header class="pcmp__head" data-sheet-grab>
-                    <h3 class="pcmp__title"><span data-i18n="pcmpTitle">השוואת מדידות</span> <span data-i18n-hide-on-en>· Compare Fits</span></h3>
-                    <button class="pcmp__close" id="compareClose" type="button" aria-label="סגור" data-compare-close data-i18n-aria="ariaClose"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+                <header class="sheet__head pcmp__head" data-sheet-grab>
+                    <h2 class="sheet__title" data-i18n="pcmpTitle">השוואת מדידות</h2>
+                    <button class="icon-btn pcmp__close" id="compareClose" type="button" aria-label="סגירה" data-compare-close data-i18n-aria="ariaClose"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
                 </header>
                 <div class="pcmp__split" id="compareSplit"></div>
             </div>
@@ -935,231 +556,124 @@
     </div>
 </div>
 
-<!-- ░░ "Upload Your Own Garment" - hidden native file input ░░
-     Driven programmatically by the upload card in the catalog grid (app.js). -->
+<!-- ════════════════════ Dialogs ════════════════════ -->
 <input type="file" id="garmentUploadInput" accept="image/*" hidden aria-hidden="true">
-
-<!-- ░░ Garment-detection overlay ░░
-     Opens on upload. Shows the picked image with interactive royal-blue bounding
-     boxes over each detected garment. Hover highlights a box; clicking one crops
-     that garment, closes the overlay, and sets it as the Active Item. Luxury
-     white / royal-blue theme (scoped --royal tokens in style.css). -->
-<div class="gd-overlay" id="garmentDetect" role="dialog" aria-modal="true"
-     aria-label="בחירת בגד מהתמונה שהעלית" hidden data-i18n-aria="garmentDetectAria">
+<!-- "Upload your own garment": pick which garment in the photo to try on. -->
+<div class="gd-overlay" id="garmentDetect" role="dialog" aria-modal="true" aria-label="בחירת בגד מהתמונה" hidden data-i18n-aria="garmentDetectAria">
   <div class="gd-overlay__backdrop" data-gd-close></div>
-  <div class="gd-overlay__panel" role="document" data-sheet="detect">
+  <div class="sheet gd-overlay__panel" role="document" data-sheet="detect">
     <div class="drag-indicator" data-sheet-handle aria-hidden="true"></div>
-    <header class="gd-head" data-sheet-grab>
-      <div class="gd-head__text">
-        <span class="gd-eyebrow">PEAR · Detect</span>
-        <h3 class="gd-title"><span data-i18n="gdTitle">בחר/י את הבגד</span> <span data-i18n-hide-on-en>· Select a garment</span></h3>
-        <p class="gd-sub" id="gdSub" data-i18n="gdDetecting">מזהה בגדים בתמונה…</p>
+    <header class="sheet__head gd-head" data-sheet-grab>
+      <div>
+        <h2 class="sheet__title" data-i18n="gdTitle">בחירת הבגד</h2>
+        <p class="section-sub" id="gdSub" data-i18n="gdDetecting">מחפשים בגדים בתמונה</p>
       </div>
-      <button class="gd-close" id="gdClose" type="button" aria-label="סגור" data-gd-close data-i18n-aria="ariaClose"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+      <button class="icon-btn gd-close" id="gdClose" type="button" aria-label="סגירה" data-gd-close data-i18n-aria="ariaClose"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
     </header>
-
-    <!-- TOP / BOTTOM segmented toggle - shown only for a full worn outfit; snaps the
-         bounding box between the top-garment and bottom-garment sub-regions. -->
-    <div class="gd-tabs" id="gdTabs" role="tablist" aria-label="בחירת סוג בגד" data-active="top" hidden data-i18n-aria="gdTabsAria">
-      <button class="gd-tab is-active" type="button" role="tab" data-side="top" aria-selected="true">
-        <span data-i18n="gdTabTop">עליון</span><small data-i18n-hide-on-en>Top</small>
-      </button>
-      <button class="gd-tab" type="button" role="tab" data-side="bottom" aria-selected="false">
-        <span data-i18n="gdTabBottom">תחתון</span><small data-i18n-hide-on-en>Bottom</small>
-      </button>
+    <div class="gd-tabs" id="gdTabs" role="tablist" aria-label="סוג הבגד" data-active="top" hidden data-i18n-aria="gdTabsAria">
+      <button class="gd-tab is-active" type="button" role="tab" data-side="top" aria-selected="true" data-i18n="gdTabTop">חלק עליון</button>
+      <button class="gd-tab" type="button" role="tab" data-side="bottom" aria-selected="false" data-i18n="gdTabBottom">חלק תחתון</button>
       <span class="gd-tabs__ind" aria-hidden="true"></span>
     </div>
-
     <div class="gd-stage" id="gdStage">
-      <!-- .gd-frame wraps ONLY the image so .gd-boxes { inset:0 } overlaps the
-           rendered image exactly - box coords are % of natural size, scale-free. -->
       <div class="gd-frame" id="gdFrame">
-        <img class="gd-frame__img" id="gdImage" alt="התמונה שהועלתה" data-i18n-alt="gdImageAlt" decoding="async">
-        <!-- focus scrim - dims the whole image; each bracket clears its own zone on hover -->
-        <div class="gd-scrim" aria-hidden="true"></div>
+        <img class="gd-frame__img" id="gdImage" alt="התמונה שהעליתם" data-i18n-alt="gdImageAlt" decoding="async">
         <div class="gd-boxes" id="gdBoxes"></div>
-
-        <!-- detecting spinner (over the image) -->
         <div class="gd-loading" id="gdLoading">
           <span class="gd-spinner" aria-hidden="true"></span>
-          <span class="gd-loading__label" data-i18n="gdLoadingLabel">מזהה בגדים…</span>
+          <span class="gd-loading__label" data-i18n="gdLoadingLabel">מחפשים בגדים בתמונה</span>
         </div>
       </div>
-
-      <!-- empty state - no garments detected -->
       <div class="gd-empty" id="gdEmpty" hidden>
-        <span class="gd-empty__icon" aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.6" cy="10.6" r="5.6"/><path d="m15 15 4.6 4.6"/></svg></span>
-        <p class="gd-empty__text"><span data-i18n="gdEmptyText">לא זוהו בגדים בתמונה.</span><br><span>Please try another clear image.</span></p>
-        <button class="btn-primary gd-empty__retry" id="gdRetry" type="button" data-i18n="gdRetryBtn">בחר/י תמונה אחרת</button>
+        <p class="gd-empty__text" data-i18n="gdEmptyText">לא מצאנו בגדים בתמונה. נסו תמונה אחרת, ברורה יותר.</p>
+        <button class="btn btn-primary gd-empty__retry" id="gdRetry" type="button" data-i18n="gdRetryBtn">בחירת תמונה אחרת</button>
       </div>
     </div>
-
-    <p class="gd-hint" id="gdHint" data-i18n="gdHint">לחצ/י על המסגרת הכחולה סביב הבגד שתרצה/י למדוד</p>
+    <p class="gd-hint" id="gdHint" data-i18n="gdHint">הקישו על המסגרת שסביב הבגד שתרצו למדוד</p>
   </div>
 </div>
 
-<!-- ░░ Terms & policy popup - opened by the consent row's link (#termsLinkBtn),
-     wired by setupTermsModal() in app.js. On <body>, not inside a screen: a screen is
-     its own stacking context (see the fill-mode note in style.css), and a modal
-     inside one can be painted over by body-level chrome. Reading it is optional -
-     the checkbox never requires it - but everything the box accepts is here. On
-     phones it is a bottom sheet with the same drag handle as the other overlays. ░░ -->
+<!-- Terms: lawyer-approved text, opened from the consent sentence (setupTermsModal). -->
 <div class="terms-modal" id="termsModal" role="dialog" aria-modal="true" aria-labelledby="termsModalTitle" hidden>
   <div class="terms-modal__backdrop" data-terms-close></div>
-  <div class="terms-modal__panel" role="document" data-sheet="terms">
+  <div class="sheet terms-modal__panel" role="document" data-sheet="terms">
     <div class="drag-indicator" data-sheet-handle aria-hidden="true"></div>
-    <header class="terms-modal__head" data-sheet-grab>
-      <h3 class="terms-modal__title" id="termsModalTitle" data-i18n="consentTitle">תנאים ומדיניות</h3>
-      <button class="terms-modal__close" id="termsClose" type="button" aria-label="סגירה" data-terms-close data-i18n-aria="ariaClose"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+    <header class="sheet__head terms-modal__head" data-sheet-grab>
+      <h2 class="sheet__title" id="termsModalTitle" data-i18n="consentTitle">תנאים ומדיניות</h2>
+      <button class="icon-btn terms-modal__close" id="termsClose" type="button" aria-label="סגירה" data-terms-close data-i18n-aria="ariaClose"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
     </header>
     <div class="terms-modal__body">
       <section class="terms-modal__section">
-        <h4 data-i18n="termsAccuracyTitle">דיוק הדיגום</h4>
+        <h3 data-i18n="termsAccuracyTitle">דיוק הדיגום</h3>
         <p data-i18n="consentDisclaimer"><strong>שימו לב:</strong> דיוק הדיגום מתבסס על הנתונים הוויזואליים והמידות המוזנות. אי-מילוי מלא של כל שדות המדידה עלול להשפיע על דיוק האלגוריתם, ואין המערכת מתחייבת ל-100% דיוק במקרים אלו.</p>
       </section>
       <section class="terms-modal__section">
-        <h4 data-i18n="termsDataTitle">עיבוד נתוני המידות</h4>
+        <h3 data-i18n="termsDataTitle">עיבוד נתוני המידות</h3>
         <p data-i18n="termsDataText">בסימון התיבה את/ה מסכים/ה לעיבוד נתוני המידות שהזנת לצורך התאמת גודל אישית.</p>
       </section>
     </div>
-    <button class="btn-primary terms-modal__ok" id="termsOk" type="button" data-terms-close data-i18n="termsGotIt">הבנתי</button>
+    <button class="btn btn-primary terms-modal__ok" id="termsOk" type="button" data-terms-close data-i18n="termsGotIt">הבנתי</button>
   </div>
 </div>
 
-<!-- ════════════════════════════════════════════════════════════════════
-     SCREEN 3 - one-time public demo already used (localStorage gate)
-     Shown INSTEAD of Screen 1/2 the moment 'pear_demo_measured' is set: on
-     load for a returning visitor (init(), app.js), and immediately - no
-     reload - the instant the first measurement finishes this session (see
-     lockDemoAfterFirstMeasurement() in app.js). Reuses the exact .calc-shell
-     / .calc-editorial layout Screen 1 uses so no new grid CSS is needed. ════ -->
+<!-- The public demo, after its one fitting. -->
 <div id="screen-locked" class="screen">
-  <div class="calc-shell">
-    <aside class="calc-editorial">
-      <div class="calc-editorial__aura"></div>
-      <div class="calc-editorial__grid"></div>
-      <div class="calc-editorial__scrim"></div>
-      <div class="calc-editorial__content">
-        <span class="calc-editorial__kicker">PEAR · Atelier</span>
-        <h1 class="calc-editorial__headline" data-i18n="lockedHeadline">תודה שניסית<br>את PEAR</h1>
-        <p class="calc-editorial__lead" data-i18n="calcLead">חדר הלבשה וירטואלי בזמן אמת - הלוק נמדד על הגוף שלך, מתוך נתונים ולא ניחושים.</p>
-        <span class="calc-editorial__meta">© 2026 PEAR · All rights reserved.</span>
-      </div>
-    </aside>
-
-    <div class="calc-main">
-      <div class="container" style="text-align:center">
-        <div class="update-reminder__badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
-               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 6 9 17l-5-5"/>
-          </svg>
-        </div>
-        <span class="kicker">PEAR · Personal Fit Engine</span>
-        <h2 data-i18n="lockedHeading">המדידה כבר בוצעה</h2>
-        <p class="subtitle" data-i18n="lockedSubtitle">כבר ביצעת את המדידה הווירטואלית שלך בדמו. תודה!</p>
-      </div>
-    </div>
+  <div class="locked">
+    <svg class="locked__mark" viewBox="0 0 1110 1586" aria-hidden="true" focusable="false"><use href="#pearMark"/></svg>
+    <h1 data-i18n="lockedHeading">המדידה הושלמה</h1>
+    <p class="subtitle" data-i18n="lockedSubtitle">ההדגמה כוללת מדידה אחת. תודה שניסיתם את PEAR.</p>
   </div>
 </div>
 
-<!-- ░░ Cookie / local-storage consent - Liquid Glass banner pinned to the bottom of
-     the viewport. Ships [hidden]: cookie-consent.js reveals it ONLY when no
-     acknowledgement is stored under pear_cookie_consent, so an acknowledged visitor
-     never sees it paint. Not modal - nothing behind it is blocked - and it never
-     dismisses without a choice (a swipe-away is not consent). ░░ -->
+<!-- Cookies: cookie-consent.js owns the behaviour. -->
 <aside class="cookie-banner" id="cookieBanner" role="region" aria-label="הסכמה לעוגיות" data-i18n-aria="cookieBannerAria" hidden>
   <div class="cookie-banner__row">
-    <span class="cookie-banner__icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3a9 9 0 1 0 9 9 3.2 3.2 0 0 1-3.6-3.3A3.4 3.4 0 0 1 14 5.2 3 3 0 0 1 12 3Z"/><circle cx="8.5" cy="10" r="1"/><circle cx="10.5" cy="15.5" r="1"/><circle cx="15.5" cy="14.5" r="1"/></svg>
-    </span>
-    <p class="cookie-banner__text" data-i18n="cookieText">אנו משתמשים בעוגיות ובזיכרון מקומי כדי לשמור את העדפות המידה שלך ולשפר את חווית ההתאמה.</p>
+    <p class="cookie-banner__text" data-i18n="cookieText">אנחנו משתמשים בעוגיות ובזיכרון מקומי כדי לשמור את העדפות המידה שלכם ולשפר את חוויית המדידה.</p>
     <div class="cookie-banner__actions">
-      <button type="button" class="cookie-btn cookie-btn--ghost" id="cookieSettingsBtn" aria-expanded="false" aria-controls="cookieSettings" data-i18n="cookieSettings">הגדרות</button>
-      <button type="button" class="cookie-btn cookie-btn--primary" id="cookieAcceptAll" data-i18n="cookieAcceptAll">מאשר/ת הכל</button>
+      <button type="button" class="btn btn-outline btn-sm cookie-btn" id="cookieSettingsBtn" aria-expanded="false" aria-controls="cookieSettings" data-i18n="cookieSettings">הגדרות</button>
+      <button type="button" class="btn btn-primary btn-sm cookie-btn" id="cookieAcceptAll" data-i18n="cookieAcceptAll">אישור הכול</button>
     </div>
   </div>
   <div class="cookie-settings" id="cookieSettings" hidden>
     <div class="cookie-pref">
       <span class="cookie-pref__copy">
         <strong data-i18n="cookieEssentialTitle">חיוניים</strong>
-        <span data-i18n="cookieEssentialDesc">זיהוי המכשיר, התחברות מאובטחת ושמירת בחירות ההסכמה שלך.</span>
+        <span data-i18n="cookieEssentialDesc">זיהוי המכשיר, התחברות מאובטחת ושמירת בחירות ההסכמה שלכם.</span>
       </span>
       <span class="cookie-pref__always" data-i18n="cookieAlwaysOn">תמיד פעיל</span>
     </div>
     <label class="cookie-pref">
       <span class="cookie-pref__copy">
         <strong data-i18n="cookiePrefsTitle">העדפות</strong>
-        <span data-i18n="cookiePrefsDesc">שפת הממשק, תזכורות לעדכון מידות וגלריית המדידות שלך.</span>
+        <span data-i18n="cookiePrefsDesc">שפת הממשק, תזכורות לעדכון מידות ורשימת המדידות הקודמות.</span>
       </span>
       <span class="cookie-switch">
         <input type="checkbox" id="cookiePrefsToggle" role="switch" checked>
         <span class="cookie-switch__track" aria-hidden="true"><span class="cookie-switch__thumb"></span></span>
       </span>
     </label>
-    <button type="button" class="cookie-btn cookie-btn--primary cookie-settings__save" id="cookieSaveChoices" data-i18n="cookieSaveChoices">שמירת הבחירה</button>
+    <button type="button" class="btn btn-primary btn-sm cookie-btn cookie-settings__save" id="cookieSaveChoices" data-i18n="cookieSaveChoices">שמירת הבחירה</button>
   </div>
 </aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<!-- Language segmented switch - Apple Liquid Glass drag physics, the exact same
-     architecture/interaction model as the fullscreen switch
-     (#fullscreenToggleBtn): a sliding translucent thumb behind two segments,
-     click either half OR press-and-drag the thumb, snapping with spring
-     easing on release (setupLangToggle() in i18n.js). direction:ltr
-     (style.css) locks this control's OWN internal layout to a fixed physical
-     order (EN always left, עב always right) regardless of which language is
-     currently active - see the comment on setupLangToggle() in i18n.js for why. -->
-<button type="button" class="lang-switch" id="langSwitch" role="switch" aria-checked="false"
-        aria-label="Language: English">
-  <span class="lang-switch__seg lang-switch__seg--en is-active" data-lang="en" aria-hidden="true">EN</span>
-  <span class="lang-switch__seg lang-switch__seg--he" data-lang="he" aria-hidden="true">עב</span>
-  <span class="lang-switch__thumb" aria-hidden="true"></span>
-</button>
 
-<!-- Code verified - the moment the emailed code is accepted (celebrateOtpVerified() in app.js).
-     Display only and pointer-transparent: the next screen is already on its way underneath, so
-     the flow is never held for it. -->
+<!-- The emailed code was accepted. Never blocks: pointer-events none, taken down by a timer. -->
 <div class="otp-success" id="otpSuccess" hidden>
-  <div class="otp-success__veil"></div>
   <div class="otp-success__stage">
-    <span class="otp-success__wave"></span>
-    <span class="otp-success__wave otp-success__wave--2"></span>
-    <div class="otp-success__burst" aria-hidden="true">
-      <i style="--a:0deg;--d:1"></i><i style="--a:30deg;--d:.72"></i><i style="--a:60deg;--d:.9"></i>
-      <i style="--a:90deg;--d:.78"></i><i style="--a:120deg;--d:1"></i><i style="--a:150deg;--d:.7"></i>
-      <i style="--a:180deg;--d:.92"></i><i style="--a:210deg;--d:.76"></i><i style="--a:240deg;--d:1"></i>
-      <i style="--a:270deg;--d:.74"></i><i style="--a:300deg;--d:.88"></i><i style="--a:330deg;--d:.8"></i>
-    </div>
-    <div class="otp-success__badge">
-      <svg class="otp-success__svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-        <circle class="otp-success__ring" cx="60" cy="60" r="54" pathLength="100"/>
-        <path class="otp-success__check" d="M36 62.5 L53 78.5 L86 43" pathLength="100"/>
-      </svg>
-    </div>
-    <p class="otp-success__text" role="status" data-i18n="otpVerifiedTitle">אומתתם בהצלחה</p>
+    <svg class="otp-success__svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+      <circle class="otp-success__ring" cx="60" cy="60" r="54" pathLength="100"/>
+      <path class="otp-success__check" d="M36 62.5 L53 78.5 L86 43" pathLength="100"/>
+    </svg>
+    <p class="otp-success__text" role="status" data-i18n="otpVerifiedTitle">האימייל אומת</p>
   </div>
 </div>
 
-<script type="module" src="app.js?v=155"></script>
-<!-- Additive touch-interaction layer: scroll-reveal, tap ripple, haptics, sticky
-     header shrink. Pure enhancement - touches no app.js logic or state. -->
-<script src="mobile-ux.js" defer></script>
-<!-- Luxury micro-interaction layer: Add-to-Cart fly, Bitten-Pear transition,
-     ambient side rails, magnetic buttons, floating labels. Additive only -
-     touches no app.js logic or state. -->
-<script src="lux-interactions.js" defer></script>
-<!-- Mobile sheet physics: drag handle → follow the finger → spring back or dismiss
-     (compare / detect overlays, and the embedded Screen-1 card). Dismissal reuses
-     each surface's OWN close path, so app.js state never diverges from what is
-     on screen. -->
+<script type="module" src="app.js?v=156"></script>
+<!-- Additive layers: remove any of them and the room still works. -->
+<script src="lux-interactions.js?v=2" defer></script>
 <script src="sheet-gestures.js" defer></script>
-<!-- Cookie / local-storage consent banner - reads and writes pear_cookie_consent
-     only; independent of app.js so a room that fails to boot still asks. -->
 <script src="cookie-consent.js" defer></script>
-<!-- Floating help widget: fixed bottom-corner "?" button with step-by-step
-     guidance for the current screen (email, profile/measurements, live
-     try-on). Additive only - reads app.js's screen state, touches nothing. -->
-<script type="module" src="help-widget.js"></script>
+<script type="module" src="help-widget.js?v=2"></script>
 </body>
 </html>

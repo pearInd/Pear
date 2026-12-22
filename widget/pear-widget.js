@@ -3161,6 +3161,42 @@
      action hang on a child that fails to respond. */
   var TEARDOWN_ACK_TIMEOUT_MS = 250;
 
+  /* ── THE ROOM COMES BACK AFTER A REFRESH (2026-12-23) ─────────────────────────────
+     Refreshing the product page closed the room and the shopper started over. When the page goes away with
+     the room open it says so in sessionStorage (this tab only: the path, the button that opened it, the time),
+     and only a RELOAD of that same page within half an hour presses that button again - the same click, so
+     every lock and gate on it applies. A room the shopper closed is not open, so it stays closed. ?pear_resume=1
+     tells the room to put the shopper back where they were (app.js, THE SAME PLACE AFTER A REFRESH). */
+  var ROOM_OPEN_KEY = "pear_room_open", ROOM_OPEN_TTL_MS = 30 * 60 * 1000;
+  var _openedBy = -1;       // index in injectedButtons of the button behind the open room
+  var _resuming = false;    // true only during the click this block makes
+  w.addEventListener("pagehide", function () {
+    try {
+      if (activeIframe && !_activeSibling && _openedBy >= 0) {
+        w.sessionStorage.setItem(ROOM_OPEN_KEY, JSON.stringify({ path: w.location.pathname, i: _openedBy, at: Date.now() }));
+      } else w.sessionStorage.removeItem(ROOM_OPEN_KEY);
+    } catch (e) {}
+  });
+  function resumeAfterReload() {
+    var was = null;
+    try {
+      var nav = w.performance.getEntriesByType("navigation")[0];
+      was = nav && nav.type === "reload" ? JSON.parse(w.sessionStorage.getItem(ROOM_OPEN_KEY) || "null") : null;
+      w.sessionStorage.removeItem(ROOM_OPEN_KEY);
+    } catch (e) {}
+    if (!was || was.path !== w.location.pathname || !(Date.now() - was.at < ROOM_OPEN_TTL_MS)) return;
+    var tries = 0;
+    (function press() {
+      if (activeIframe) return;
+      var btn = injectedButtons[was.i];
+      if (!btn) { if (++tries < 12) w.setTimeout(press, 400); return; }
+      if (btn.disabled) return;
+      console.log("[PEAR widget] the page was refreshed with the room open - opening it again");
+      _resuming = true;
+      try { btn.click(); } finally { _resuming = false; }
+    })();
+  }
+
   function closeModal() {
     var overlay = activeOverlay;
     var iframe = activeIframe;
@@ -3355,6 +3391,7 @@
       /* The shopper's own height/weight, carried ONLY when the room itself asked to switch
          to another colour (PEAR_TRY_COLOR) - so a visitor with no saved profile does not
          type them again. The room only pre-fills its empty form with them. */
+      (_resuming ? "&pear_resume=1" : "") +
       (garment.prefillHW ? "&pear_hw=" + encodeURIComponent(garment.prefillHW) : "") +
       (garment.prefillGender ? "&pear_gender=" + encodeURIComponent(garment.prefillGender) : "") +
       THEME_PARAMS;
@@ -3946,6 +3983,7 @@
         /* The shopper's own click opens THIS page's product - never a colour the room
            switched to earlier (see OTHER COLOURS OF THIS GARMENT). */
         _activeSibling = null;
+        _openedBy = injectedButtons.indexOf(btn);
         startTryOn(garment);
       });
     }
@@ -4514,6 +4552,10 @@
       new w.MutationObserver(scheduleInject).observe(d.body, { childList: true, subtree: true });
     }
   }
+
+  /* after "load", when the product's photos are in, as they are for a shopper's own click */
+  if (d.readyState === "complete") w.setTimeout(resumeAfterReload, 300);
+  else w.addEventListener("load", function () { w.setTimeout(resumeAfterReload, 300); });
 
   if (d.readyState === "loading") {
     d.addEventListener("DOMContentLoaded", function () {

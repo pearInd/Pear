@@ -392,7 +392,7 @@ are the gate correctly reporting what those flags do.
 who asked: `/server.js`, `/CLAUDE.md`, `/package.json`, `/scanner/…`, `/test/…` and even
 `/node_modules/…` answered 200. Public files now come only from `PUBLIC_DIRS`
 (`fitting-room`, `widget`) and `PUBLIC_FILES` (`pear-logo.png`,
-`Commercial_video_for_a_tech_fa.mp4`); everything else is a 404 by construction. If an
+`favicon.ico`); everything else is a 404 by construction. If an
 asset 404s, add its directory or file to those lists — never widen back to the root.
 `test/static-allowlist.test.mjs` asserts the absence, the presence, and that `../` cannot
 climb out of a public directory.
@@ -680,7 +680,7 @@ swap earlier on the body.
 Added 2026-09-29 ("if the camera doesn't see the whole body the result isn't the best"), reworked the
 same day after two 10s sessions ("it started before the timer ended", "a second or two of loading
 after zero"). `#camGuide` sits between `#startCamBtn` and the camera once per room load (three steps,
-the full-body one first; no "turn slowly"). The self-timer (`#timerBtn`, beside the LIVE badge,
+the full-body one first; no "turn slowly"). The self-timer (`#timerBtn`, beside the flip-camera button,
 preview only; off / 3 / 5 / 10s on a glass slider you tap or drag - `setupGenderSwitch`'s physics)
 opens the measurement EXACTLY at zero, never before it and with no loading screen after it:
 - **One hold per session.** `onRemoteStream()` can fire more than once and each call arms its own
@@ -1464,6 +1464,7 @@ screenshots show `.reveal-up` sections blank until scrolled - an artifact, not a
 locked screen on wide viewports - the demo gate, not layout.
 
 ### 2.44 Liquid Glass - one material, one press, one thumb (2026-10-11)
+**The look below was replaced on 2026-12-23 (§7.36);** kept for its findings (sticky touch hover, press timing, untranslated labels).
 "Every button in one premium Apple style; whatever you press and drag works the same; no emojis; pressing should sink in
 like a bubble, not this light; Apple's fonts" - with four Liquid Glass references. The look lives in ONE layer at the end of
 `style.css` ("LIQUID GLASS - ONE MATERIAL, ONE PRESS, ONE THUMB") and the motion in `lux-interactions.js`; no control's
@@ -2450,6 +2451,45 @@ The owner: length consistent, and no triangle cuts at the sides ("like in the V-
   The garment boxes make the two references agree within about 1% (read off the store photos), so no reference change was made.
   The rear mask used the box's edge there (`hem: "box"`, white on light), ~1% of the model's striped shorts left under the hem.
 - **The check:** a TEST session on the V-neck with a turn - the side slit, and the length front/back. Worse: revert.
+
+### 7.36 The room's interface, rebuilt - one system, no glass (2026-12-23, UI only)
+The owner: "go over everything, it looks partly like AI slop", with seven annotated screenshots. **Superseded:** the look of
+§2.43 and §2.44 (glass material, bubble press, lens thumbs) and the LIVE badge of §2.18; the reasons recorded there still hold.
+Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` untouched, no Worker deploy.
+- **`style.css` is one file of tokens and controls** (7,100 lines of layers overriding each other -> 1,100). Its header holds its rules:
+  a control exists once (Start and Add to cart are the same `.btn`), things that line up share a row (never a measured offset - that is
+  how the timer and the flip button drifted apart), no ellipsis, no `backdrop-filter` over the page, no endless animation.
+  `html.pear-store-theme` only overrides tokens. The FOX decisions the owner had approved are kept (white page with one wash, red
+  primary, black chosen size, Rubik, no hover effects, no arrows, no step bar, no "verified" screen).
+- **Where the brand's colour goes** (`--accent-rgb`; the store's under a theme). The same evening: "colour is missing, make it felt", then,
+  with the stage, switches, links and outlines tinted, "a bit too much, find the balance". The balance is a list in `style.css` (WHERE
+  THE BRAND'S COLOUR GOES): a faint wash in one corner, the main action, the recommended size, "Edit measurements", the shopper's icon,
+  the mark's leaf, what is moving. Everything else is neutral. As text it is `--accent-ink`; `store-theme.js` `readable()` darkens a store's
+  accent only as far as 4.5:1.
+- **"Edit measurements" is a button** (`.btn-edit`: tinted, outlined, a pencil) - as an underlined line it was reported as not seen.
+- **The account button** (`#profileBtn`): a person icon at the end of the header on every screen once the shopper is known, the size form
+  included; its panel holds the details and "Log out". `logoutUser()` also clears the consent, the tried garments and the place kept for
+  a refresh, and stops `savePlace()` for the reload it causes - otherwise the form came back filled with whoever had just left.
+  Demo mode has no user, so it has no account button.
+- **Words:** one language at a time (no "שם · Name" pairs), plural address, no dashes, no "algorithm" / "Fit Engine". The consent text is
+  the lawyer's and is verbatim. Every string is in `i18n.js`.
+- **The first screen's film** (`fitting-room/media/intro.mp4`, poster `intro.jpg`) is made in code - cloth, the PEAR mark, leaf shadow;
+  864x1408, 12s, seamless - and loads only when its panel is on screen (wide windows). `watchEditorialVideo()` is what starts it on the
+  first screen: no transition runs before that one, so `syncEditorialVideo()` alone left it on its poster. The old 15.8 MB clip is
+  out of the tree.
+- **The transition** (`brand-motion.js`): the logo is drawn, its hanger settles, its lines become the shirt. The screens swap behind the page colour.
+- **THE SAME PLACE AFTER A REFRESH:** the room keeps its place in sessionStorage (`pear_place`, 30 min, this tab) and restores it on a
+  reload or with `?pear_resume=1`: name/email, the code step with its remaining time, measurements, the room and its size. The code
+  itself is never stored; consent and the demo lock are decided as before; a resumed room is not logged or counted again. The
+  widget (`pear_room_open`) re-opens the room after a page reload by clicking the same PEAR button. `resume-place` (28).
+- **Silent swap toasts:** the calls stay (the orientation replay hash counts them); a front/back swap no longer pops a message.
+- **Icon:** `/favicon.ico` + `fitting-room/icons/` - a pear on a hanger, the app's own, not the platform's. `PUBLIC_FILES` and `vercel.json` carry it.
+- **Markers that moved:** `cart-size-variant` slices to `// Feedback Sync`; `asset-prep-gate` to `end of the item row`; `eager-composite`
+  still ends at the `anglesOf` JSDoc (unused, kept for that). `mobile-ux.js` is gone: it hid
+  blocks until they scrolled into view, shrank the header and tracked its corners - the page now lays out without any of the three.
+- **Measured, old vs new (local, same machine):** the first screen downloads 18 MB -> ~2 MB; the page's memory ~565 -> ~460 MB on a desktop
+  and ~550 -> ~450 on a phone size; elements 2,250 -> 1,837; endless animations 2-4 -> 0.
+- **Not measured on the real engine** (§7.1): the camera card's CSS size changed, nothing that is sent did. One TEST session is the check.
 
 ---
 

@@ -283,7 +283,7 @@ console.log("\n── §7 THE UI LABEL is bound to the resolved category, not ha
     /garmentType === "lower_body" \? "בגד תחתון שהעלית/.test(SRC),
     "the label must read the category, never assume one");
   check("...and the catalog label does too",
-    /garmentType === "lower_body" \? "מכנסיים · " : "חולצה · "/.test(SRC));
+    /garmentType === "lower_body" \? "מכנסיים" : "חולצה"/.test(SRC));
   /* categoryToGarmentType() is the single adapter between the two vocabularies
      ("top"/"bottom" from the classifier, "upper_body"/"lower_body" in item state).
      Two spellings of the same fact is how they drift apart. */

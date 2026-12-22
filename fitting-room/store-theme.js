@@ -65,6 +65,17 @@
     });
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
+  /* The accent as text on the store's page: shifted toward black (or white, on a dark page) only as far as
+     it takes to read - 4.5:1 - so a store whose accent already reads gets its exact colour. */
+  function readable(h, bg) {
+    var L = lum(bg), end = L < 0.4 ? 255 : 0;
+    for (var k = 0; k <= 1; k += 0.05) {
+      var c = "#" + rgbOf(h).map(function (x) { return ("0" + Math.round(x + (end - x) * k).toString(16)).slice(-2); }).join("");
+      var l = lum(c);
+      if ((Math.max(l, L) + 0.05) / (Math.min(l, L) + 0.05) >= 4.5) return c;
+    }
+    return end ? "#ffffff" : "#000000";
+  }
   function font(v) {
     return typeof v === "string" && /^[A-Za-z][A-Za-z0-9 ]{1,39}$/.test(v.trim()) ? v.trim() : null;
   }
@@ -98,6 +109,7 @@
   s.setProperty("--store-on-primary", t.onPrimary);
   s.setProperty("--store-accent", t.accent);
   s.setProperty("--accent-rgb", rgbOf(t.accent).join(", "));
+  s.setProperty("--store-accent-ink", readable(t.accent, t.bg));
   s.setProperty("--store-bg", t.bg);
   s.setProperty("--store-text", t.text);
   s.setProperty("--store-text-rgb", rgbOf(t.text).join(", "));

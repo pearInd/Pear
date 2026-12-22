@@ -30,6 +30,7 @@
    We destructure the derived constants so existing call sites read naturally.   */
 import { CONFIG } from "./config.js";
 import { t, tf, setupLangToggle, byLang } from "./i18n.js";
+import { playBrandTransition } from "./brand-motion.js";
 const {
   CONNECT_TIMEOUT_MS,
   APPLY_TIMEOUT_MS,
@@ -551,8 +552,7 @@ const PEAR_CATALOG = [
     img: "https://image.hm.com/assets/hm/31/ab/31ab5b52cc238aaad4d95fa3a79d2af741bf7192.jpg?imwidth=2160" },
   /* ── Gatekeeper TEST item (intentionally incomplete) ──────────────────────────
      Proves the two-view gate end-to-end: it OPTS INTO strict (requireBothViews) but
-     ships NO back image, so liveBlockReason() rejects it, renderCatalogPanel() adds
-     .cat-item--blocked, and viewBadge() renders the 🔒 state. `img` reuses a verified
+     ships NO back image, so liveBlockReason() rejects it. `img` reuses a verified
      catalog packshot purely as a thumbnail placeholder - this item is never actually
      warped (go-live is blocked, so no VTON reference is ever sent). Delete this one
      object to hide the test. */
@@ -2012,7 +2012,7 @@ const SIZE_MISMATCH_MESSAGE =
   "כדי למדוד, יש לעדכן/לשנות את המידות בפרופיל. · " +
   "This item is not within your size range (Kids item). You cannot try on this item with " +
   "your current profile size. Please update your profile sizes to proceed.";
-/* The English half alone, for the English room - the Hebrew room keeps the bilingual line. */
+/* The English half alone. Each room shows its own language only (the Hebrew half is the part before the dot). */
 const SIZE_MISMATCH_MESSAGE_EN =
   "This item is not within your size range (Kids item). You cannot try on this item with " +
   "your current profile size. Please update your profile sizes to proceed.";
@@ -2021,7 +2021,7 @@ const SIZE_MISMATCH_MESSAGE_EN =
    the localized message when an adult-sized shopper is about to launch a kids-only
    garment, else null. */
 function sizeCategoryMismatchReason() {
-  return hasSizeCategoryMismatch() ? (typeof byLang === "function" ? byLang(SIZE_MISMATCH_MESSAGE, SIZE_MISMATCH_MESSAGE_EN) : SIZE_MISMATCH_MESSAGE) : null;
+  return hasSizeCategoryMismatch() ? (typeof byLang === "function" ? byLang(SIZE_MISMATCH_MESSAGE.split(" · ")[0], SIZE_MISMATCH_MESSAGE_EN) : SIZE_MISMATCH_MESSAGE) : null;
 }
 
 /* PROACTIVE counterpart to sizeCategoryMismatchReason() above. That gate only fires
@@ -2048,7 +2048,7 @@ function updateSizeMismatchUI() {
   view.hidden = !mismatched;
   if (mismatched) {
     const textEl = $("sizeMismatchText");
-    if (textEl) textEl.textContent = typeof byLang === "function" ? byLang(SIZE_MISMATCH_MESSAGE, SIZE_MISMATCH_MESSAGE_EN) : SIZE_MISMATCH_MESSAGE;
+    if (textEl) textEl.textContent = typeof byLang === "function" ? byLang(SIZE_MISMATCH_MESSAGE.split(" · ")[0], SIZE_MISMATCH_MESSAGE_EN) : SIZE_MISMATCH_MESSAGE;
   }
   /* Blocked means BLOCKED, not "blocked once you click": the live stage and the size
      selector are both suppressed while a mismatch stands, so there is no camera feed
@@ -2597,7 +2597,7 @@ function openPhotoCamera() {
       '<canvas class="photo-cam__guide" aria-hidden="true"></canvas>' +
       '<p class="photo-cam__status" role="status" aria-live="polite" hidden></p>' +
       '<span class="photo-cam__hold" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="photo-cam__hold-track" cx="22" cy="22" r="19"/>' +
-        '<circle class="photo-cam__hold-fill" cx="22" cy="22" r="19"/></svg><b>✓</b></span>' +
+        '<circle class="photo-cam__hold-fill" cx="22" cy="22" r="19"/></svg><b><svg class="lg-icon" viewBox="0 0 24 24"><path d="M5.5 12.6l4.3 4.3 8.7-9.4"/></svg></b></span>' +
       '<span class="photo-cam__flash" aria-hidden="true"></span></div>' +
       '<p class="photo-cam__hint" aria-live="polite"></p>' +
       '<div class="photo-cam__actions"><button type="button" class="photo-cam__cancel"></button>' +
@@ -2836,36 +2836,16 @@ function setFitMode(mode) {
   paintCaptureForMode();
 }
 
-/* The capture button's words for the current mode. Live mode owns its words (the HTML,
-   setLiveControls()); photo mode saves whatever live words are showing and puts them back
-   unchanged on the way out. setLiveControls() calls this last, so a repaint from anywhere
-   ends on the right label - and a live repaint while in photo mode refreshes the saved
-   words rather than the visible ones. */
+/* The capture button's words for the current mode. Live mode owns its words (the HTML, setLiveControls());
+   photo mode swaps the label's key and swaps it back on the way out. setLiveControls() calls this last, so
+   a repaint from anywhere ends on the right label. */
 function paintCaptureForMode() {
   const btn = $("captureBtn");
-  if (!btn || isLive()) return;
-  const icon = btn.querySelector(".btn-capture__icon");
-  const label = btn.querySelector(".btn-capture__label");
-  const en = btn.querySelector(".btn-capture__en");
-  if (!icon || !label || !en) return;
-  const showingPhoto = label.getAttribute("data-i18n") === "photoFitShoot";
-  if (fitMode === "photo") {
-    if (!showingPhoto) {
-      btn._liveWords = { icon: icon.textContent, label: label.textContent, key: label.getAttribute("data-i18n"), en: en.textContent, he: byLang(true, false) };
-    }
-    icon.textContent = "📷";
-    label.textContent = t("photoFitShoot");
-    label.setAttribute("data-i18n", "photoFitShoot");
-    en.textContent = t("photoFitShootSub");
-  } else if (showingPhoto && btn._liveWords) {
-    const w = btn._liveWords;
-    icon.textContent = w.icon;
-    // The words as they were - re-read from the dictionary only if the language changed meanwhile.
-    label.textContent = w.he !== byLang(true, false) && w.key ? t(w.key) : w.label;
-    if (w.key) label.setAttribute("data-i18n", w.key); else label.removeAttribute("data-i18n");
-    en.textContent = w.en;
-    btn._liveWords = null;
-  }
+  const label = btn && btn.querySelector(".btn-capture__label");
+  if (!label || isLive()) return;
+  const key = fitMode === "photo" ? "photoFitShoot" : "captureBtnLabel";
+  label.textContent = t(key);
+  label.setAttribute("data-i18n", key);
 }
 
 /* Which garment(s) a result was made for: the same front references runPhotoFit() sends. */
@@ -4205,6 +4185,9 @@ function goToFitting(opts) {
   // risks discarding intended-but-incomplete work; flagging for a follow-up rather
   // than guessing at the missing behavior.
   const skipProfileSave = !!(opts && opts.skipProfileSave);
+  /* Coming back into the room after a refresh is not another visit: neither log below is sent again. */
+  const isResume = typeof resumedPlace !== "undefined" && !!resumedPlace && resumedPlace.screen === "room" && !resumedPlace.entered;
+  if (isResume) resumedPlace.entered = true;
   // Log to Sheets the moment the user presses the button - always fire, even without handoff
   const _handoff = parseHandoff();
   const _payload = {
@@ -4218,7 +4201,7 @@ function goToFitting(opts) {
     // cell if it's ever hit some other way.
     size:        formatSizeLabel(currentUserSize) || "-",
   };
-  fetch("/api/track-tryon", {
+  if (!isResume) fetch("/api/track-tryon", {
     method:    "POST",
     headers:   { "Content-Type": "application/json" },
     body:      JSON.stringify(_payload),
@@ -4241,7 +4224,7 @@ function goToFitting(opts) {
   // currentUserSize itself (not formatSizeLabel's output) is passed through
   // unmodified below - null when unresolved, handled by logSessionMeasurements()'s
   // own "-" fallback rather than here.
-  logSessionMeasurements(
+  if (!isResume) logSessionMeasurements(
     { id: _handoff?.id ?? "", name: _handoff?.name ?? "" },
     currentUserSize
   );
@@ -4281,100 +4264,42 @@ function goToFitting(opts) {
   playPearTransition(commitSwap);
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Bitten-Pear transition orchestrator - rAF-driven, promise-sequenced lifecycle.
-   Single source of truth for BOTH the Continue-button click and the Enter-key
-   path. All motion is GPU-composited (transform/opacity, see style.css); JS only
-   arms the overlay and decouples the heavy DOM screen-swap into the HOLD window,
-   executed on a real frame boundary so it never janks the 60/120fps run.
-
-     frame 0       ── arm overlay (next frame, after a clean style flush)
-     0–400ms       ── Phase 1 INTRO    (logo scales up + fades in)
-     400–700ms     ── Phase 2 FLOOD    (pear-green ellipse seals the viewport)
-       ↳ ~700ms    ──   commitSwap(): hide Screen 1 / show Screen 2 (100% covered)
-     700–1200ms    ── Phase 3 APERTURE (flood scales ×3.5 + fades → reveal room)
-     ~1200ms       ── sequence complete → resolve + tear the overlay down
-
-   Returns a Promise that resolves once the overlay has been torn down.
-   Honours prefers-reduced-motion (instant, correct swap, no theatre).
-   ───────────────────────────────────────────────────────────────────────── */
+/* Size form -> fitting room, for the Continue button and the Enter key alike: the logo is drawn, its hanger
+   settles, and its lines become the shirt on it (brand-motion.js). The screens swap behind the page colour
+   while the finished mark rests. Resolves once the overlay is down; prefers-reduced-motion swaps at once. */
 function playPearTransition(commitSwap) {
   const overlay = document.getElementById("pearTransition");
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (!overlay || reduceMotion) { commitSwap(); return Promise.resolve(); }
-
-  const SWAP_AT_MS = 700;    // the flood has fully sealed the viewport by here
-  const END_MS     = 1200;   // total sequence length (matches the CSS keyframes)
-
-  overlay.hidden = false;
-  overlay.classList.remove("is-playing");
-
-  return new Promise((resolve) => {
-    // Double-rAF: flush the reset style on one frame, then start the keyframes on
-    // the next - guarantees a clean restart with no first-frame flash, and anchors
-    // our JS timeline to the same frame the animation begins.
-    requestAnimationFrame(() => {
-      requestAnimationFrame((startTs) => {
-        overlay.classList.add("is-playing");
-        let swapped = false;
-
-        const tick = (now) => {
-          const elapsed = now - startTs;
-
-          // Swap during the HOLD - never while the GPU is mid-render on the exit.
-          if (!swapped && elapsed >= SWAP_AT_MS) {
-            swapped = true;
-            commitSwap();
-          }
-
-          if (elapsed < END_MS) {
-            requestAnimationFrame(tick);
-          } else {
-            // Exit keyframes have finished at full opacity-0; tear down on the
-            // next frame so there is no visible cut between anim-end and hide.
-            requestAnimationFrame(() => {
-              overlay.classList.remove("is-playing");
-              overlay.hidden = true;
-              resolve();
-            });
-          }
-        };
-        requestAnimationFrame(tick);
-      });
-    });
-  });
+  if (!overlay) { commitSwap(); return Promise.resolve(); }
+  return playBrandTransition(overlay, commitSwap);
 }
 
-/* ── Screen-1 editorial video: pause whenever it is off-screen ────────────────
-   #screen-calculator is hidden with `display: none` (.screen in style.css), but
-   that does NOT pause a playing <video> - the element stays in its playing state
-   and keeps its decoder, network buffer and frame queue alive. For a looping
-   15MB clip that meant the whole fitting-room session paid for a decode pipeline
-   nobody could see.
-
-   This derives the desired state from the DOM rather than tracking it, so it is
-   idempotent and safe to call from any transition (including the error-fallback
-   paths): calling it twice, or from a screen that never touches the video, is a
-   no-op. A missed call can only leave the previous state in place - never a
-   wrong-and-sticky one - and the next transition corrects it.
-
-   play() is only issued when the element is actually paused, and its promise is
-   swallowed: autoplay can legitimately be rejected (low-power mode, no user
-   gesture) and that must never surface as an unhandled rejection. The video is
-   decorative (aria-hidden) - if the browser declines to resume it, nothing else
-   in the flow is affected. */
+/* ── Screen 1's clip: loaded only when its panel is on screen, paused whenever it is not ────────────────
+   #screen-calculator is hidden with `display: none`, which does NOT pause a playing <video>: the element
+   keeps its decoder, network buffer and frame queue, so the whole fitting session used to pay for a clip
+   nobody could see. And the panel itself exists only on wide screens - yet a phone downloaded the file too.
+   So the source arrives (from data-src) the first time the panel is really displayed, and the desired state
+   is derived from the DOM: idempotent, safe to call from any transition. play() may be refused (low-power
+   mode, no gesture); the clip is decorative, so a refusal is swallowed and the poster stays.
+   The observer is what starts it on the first screen: no transition runs before that one, so the clip used to
+   stay on its poster until the shopper came back from the room. It also follows a window that becomes wide. */
 function syncEditorialVideo() {
   const vid = document.querySelector("#screen-calculator .calc-editorial__video");
   if (!vid) return;
-  const onCalculator = !!$("screen-calculator")?.classList.contains("active");
+  const visible = !!$("screen-calculator")?.classList.contains("active") && vid.offsetParent !== null && !document.hidden;
   try {
-    if (onCalculator) {
-      if (vid.paused) vid.play()?.catch(() => {});
+    if (visible) {
+      if (!vid.getAttribute("src") && vid.dataset.src) vid.src = vid.dataset.src;
+      if (vid.paused && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) vid.play()?.catch(() => {});
     } else if (!vid.paused) {
       vid.pause();
     }
   } catch (_) {}
+}
+function watchEditorialVideo() {
+  const vid = document.querySelector("#screen-calculator .calc-editorial__video");
+  if (!vid || typeof IntersectionObserver === "undefined") return;
+  new IntersectionObserver(syncEditorialVideo).observe(vid);
+  document.addEventListener("visibilitychange", syncEditorialVideo);
 }
 
 function backToCalculator() {
@@ -4405,14 +4330,6 @@ function enterRoom() {
     console.log('[PEAR] activeItem.imgBack set to:', activeItem?.imgBack);
     $("focusBar").hidden = false;
     $("catalogPanel").hidden = true;
-    // Always set (never leave stale text): unreachable with a null size in
-    // normal flow, but this only sets once per enterRoom() call, so a lingering
-    // "if" guard would leave a PREVIOUS garment's size badge showing if this
-    // path were ever reached with no size for the current one.
-    /* "Size M" in English (2026-10-11): the word is a data-i18n span, so a language switch repaints it. */
-    $("focusSizeBadge").innerHTML = currentUserSize
-      ? `<span data-i18n="focusSizeWord">${t("focusSizeWord")}</span> ` + String(formatSizeLabel(currentUserSize)).replace(/[<>&"]/g, "")
-      : "";
   } else {
     focusMode = false;
     $("focusBar").hidden = true;
@@ -4433,7 +4350,8 @@ function enterRoom() {
   setConn("idle");
 
   // Reset the size override to the Screen-1 recommendation and rebuild the selector UI.
-  activeTryOnSize = currentUserSize;
+  activeTryOnSize = (typeof resumedSize === "function" && resumedSize()) || currentUserSize;
+  paintPersonalTitle();
   injectSizeSelector();
   // The garment just became active (possibly a NEW item/ageGroup) and the room is
   // about to be shown - re-check the mismatch card/button before the shopper sees it,
@@ -4620,7 +4538,7 @@ function setActiveItem(item, opts = {}) {
   try { injectSizeSelector(); updateSizeMismatchUI(); } catch {}
 
   if (!opts.silent) {
-    toast(byLang(`עכשיו מודדים: <b>${item.name}</b>`, `Now fitting: <b>${item.name}</b>`));
+    toast(byLang(`מודדים עכשיו את ${item.name}`, `Now trying on ${item.name}`));
     resetToLive();
     // applyActive() re-applies the FULL look when both slots are filled (so a mid-
     // session shirt/pants swap restyles the whole outfit), else just this garment.
@@ -4679,7 +4597,7 @@ function setAngle(angle) {
   }
   syncOrientationWatcher();                  // start/stop the webcam orientation monitor
   renderPerspectiveSelector();
-  hotSwapIfLive(byLang(`מציג ${ANGLE_LABEL_HE[next]} · ${ANGLE_LABEL_EN[next]} view`, `${ANGLE_LABEL_EN[next]} view`));
+  hotSwapIfLive("");
 }
 
 /* Colour/variant swap. Re-renders the swatch strip against the NEW colour's own gallery,
@@ -4688,7 +4606,7 @@ function setColor(color) {
   if (!colorsOf(activeItem).includes(color) || color === activeColor) return;
   activeColor = color;
   renderPerspectiveSelector();
-  hotSwapIfLive(byLang(`צבע · ${color}`, `Colour · ${color}`));
+  hotSwapIfLive("");
 }
 
 /* Shared live hot-swap: re-issue the active garment through the existing applyActive()
@@ -5064,7 +4982,7 @@ window.addEventListener("message", (e) => {
   /* The room's garment is half of a full look now: its composites are rebuilt with the corrected photos. */
   if (typeof activeItem !== "undefined" && target !== activeItem && typeof prewarmLookComposites === "function") prewarmLookComposites();
   prewarmOrientationAssets();
-  hotSwapIfLive((typeof byLang === "function" ? byLang("מעדכן תמונת בגד · updating garment view", "Updating garment view") : "מעדכן תמונת בגד · updating garment view"));
+  hotSwapIfLive("");
 });
 
 /* Sync the live product gallery for the active item + colour. There is NO on-screen
@@ -5173,7 +5091,6 @@ function renderActiveGarment() {
   const { top, bottom } = activeOutfit;
   const chip = $("activeGarment");
   chip.hidden = false;
-  const eyebrow = chip.querySelector(".active-garment__eyebrow");
 
   if (top && bottom) {
     /* BOTH VIEWS OF BOTH GARMENTS (2026-10-11, "check that the picture shows front and back for the pants and the shirt"): the
@@ -5184,7 +5101,6 @@ function renderActiveGarment() {
     $("activeGarmentMedia").innerHTML = `<span class="ag-duo ag-duo--views">${lookViewThumbs(top)}${lookViewThumbs(bottom)}</span>`;
     $("activeGarmentName").innerText = `${top.name} + ${bottom.name}`;
     $("activeGarmentType").innerHTML = `<span data-i18n="lookTypeLabel">${t("lookTypeLabel")}</span>`;
-    if (eyebrow) eyebrow.innerText = byLang("לוק מלא · Full look", "Full look");
     chip.classList.add("is-duo");
     chip.classList.remove("is-composite");   // duo owns the wide layout in this branch
   } else {
@@ -5195,14 +5111,12 @@ function renderActiveGarment() {
        custom:true too, and the PEAK tee read "בגד עליון שהעלית · Custom upload" (2026-10-11, the owner's screenshot). */
     const uploaded = item.custom && /^(data:|blob:)/i.test(String(item.img || ""));
     $("activeGarmentType").innerText = uploaded
-      ? byLang(item.garmentType === "lower_body" ? "בגד תחתון שהעלית · Custom upload" : "בגד עליון שהעלית · Custom upload",
-               item.garmentType === "lower_body" ? "Your bottoms · Custom upload" : "Your top · Custom upload")
+      ? byLang(item.garmentType === "lower_body" ? "בגד תחתון שהעליתם" : "בגד עליון שהעליתם",
+               item.garmentType === "lower_body" ? "Bottoms you uploaded" : "Top you uploaded")
       : item.custom
-      ? byLang(item.garmentType === "lower_body" ? "מכנסיים מהחנות · Store item" : "חולצה מהחנות · Store item",
-               item.garmentType === "lower_body" ? "Bottoms · Store item" : "Top · Store item")
-      : byLang((item.garmentType === "lower_body" ? "מכנסיים · " : "חולצה · ") + (SUBTYPE_LABEL_HE[item.subType] || ""),
-               (item.garmentType === "lower_body" ? "Bottoms" : "Top") + (SUBTYPE_LABEL_EN[item.subType] ? " · " + SUBTYPE_LABEL_EN[item.subType] : ""));
-    if (eyebrow) eyebrow.innerText = byLang("פריט נמדד · Now fitting", "Now fitting");
+      ? byLang(item.garmentType === "lower_body" ? "מכנסיים" : "חולצה", item.garmentType === "lower_body" ? "Bottoms" : "Top")
+      : [byLang(item.garmentType === "lower_body" ? "מכנסיים" : "חולצה", item.garmentType === "lower_body" ? "Bottoms" : "Top"),
+         byLang(SUBTYPE_LABEL_HE, SUBTYPE_LABEL_EN)[item.subType]].filter(Boolean).join(", ");
     chip.classList.remove("is-duo");
     /* A composite is ~2:1, so the 60px square + object-fit:cover the chip normally uses
        would crop it down to a slice of the FRONT panel - the back would be invisible,
@@ -5263,10 +5177,10 @@ function addToLook(piece) {
   if (outfitComplete()) {
     prewarmLookComposites();   // both sides' composites, before the go-live and the turn need them
     $("completeLook").classList.add("is-complete");
-    toast(byLang(`לוק מלא: <b>${activeOutfit.top.name}</b> + <b>${activeOutfit.bottom.name}</b>`, `Full look: <b>${activeOutfit.top.name}</b> + <b>${activeOutfit.bottom.name}</b>`));
+    toast(byLang("הלוק מוכן. אפשר למדוד את שני הפריטים יחד.", "Your look is ready. You can try both items together."));
   } else {
     $("completeLook").classList.remove("is-complete");
-    toast(byLang(`נוסף ללוק: <b>${piece.name}</b> - הוסף/י פריט מהקטגוריה המשלימה ללוק מלא`, `Added to the look: <b>${piece.name}</b> - add an item from the other category for a full look`));
+    toast(byLang("הפריט נוסף ללוק. הוסיפו פריט משלים כדי למדוד לוק מלא.", "Added to your look. Add a matching piece to try the full outfit."));
   }
 
   // Mid-session: restyle the live feed in place - the FULL look (both garments in
@@ -5324,10 +5238,8 @@ let cameraStartPromise = null;
  * stream (or the same pending request) instead of prompting twice.
  * @returns {Promise<boolean>} true once the camera is live, false on failure/denial.
  */
-/* 🍐 Pear loader - a juicy bouncing pear shown over the camera card whenever the
-   app is busy loading (opening the camera, etc). Purely a visual cue; additive
-   DOM, removed as soon as the load resolves. The go-live render reuses the pear
-   baked into #scanOverlay. */
+/* The loading mark over the stage while the camera opens: the logo, its hanger swinging - the same drawing
+   #scanOverlay shows while a fitting starts. Purely visual; removed as soon as the load resolves. */
 function showPearLoader(label) {
   const cc = $("cameraCard");
   if (!cc || document.getElementById("pearCamLoader")) return;
@@ -5337,8 +5249,7 @@ function showPearLoader(label) {
   el.setAttribute("aria-hidden", "true");
   el.innerHTML =
     `<div class="pear-loader">` +
-      `<img class="pear-loader__fruit" src="/pear-logo.png" alt="" width="46">` +
-      `<div class="pear-loader__shadow"></div>` +
+      `<svg class="pear-loader__mark" viewBox="0 0 1110 1586" focusable="false"><use href="#pmPear"/><use href="#pmLetter"/><use href="#pmLeaf"/><use class="pear-loader__hanger" href="#pmHanger"/></svg>` +
       (label ? `<div class="pear-loader__label">${label}</div>` : "") +
     `</div>`;
   cc.appendChild(el);
@@ -5695,9 +5606,7 @@ async function reinitCameraForOrientation() {
    check where the "Start Virtual Measurement" button (#captureBtn) lands and adjust.
 
    Two constraints, both measured live (no hardcoded pixel guesses):
-     A) the camera top should sit just below whatever sticky chrome is on screen right
-        now (the mobile sticky .app-header, or .focus-bar in a focused/deep-link entry)
-        plus a bit of breathing room - the "offset" this fix introduces.
+     A) the camera top should sit just below the sticky header, plus a bit of breathing room.
      B) the Go-Live button's bottom edge should stay above the viewport's bottom edge.
    When both fit on screen (the common case), (A) alone already satisfies (B), so the
    camera top lands just under the header exactly as requested. On a very short
@@ -5708,14 +5617,11 @@ function scrollToCamera() {
   if (!stage) return;
   const cta = $("captureBtn");
 
-  // Whichever sticky bar is actually rendered right now (only one ever is: the mobile
-  // sticky .app-header, or .focus-bar for a focused/deep-link product entry) reserves
-  // real space at the viewport top, so the camera must not scroll to underneath it.
-  const stickyBar = [document.querySelector(".focus-bar"), document.querySelector(".app-header")]
-    .find((el) => el && !el.hidden && getComputedStyle(el).position === "sticky");
+  // The sticky header reserves real space at the viewport top, so the camera must not scroll to underneath it.
+  const stickyBar = document.querySelector(".app-header");
   const stickyH = stickyBar ? stickyBar.getBoundingClientRect().height : 0;
 
-  const BREATHING_ROOM = 56;   // px of air below the sticky chrome - the comfortable offset
+  const BREATHING_ROOM = 12;   // px of air below the header
   const BOTTOM_PAD     = 24;   // px of air above the viewport's bottom edge for the button
   const topOffset = stickyH + BREATHING_ROOM;
 
@@ -5780,6 +5686,12 @@ function updateScanTimer() {
 function stopScanTimer() {
   if (scanTimerInterval) { clearInterval(scanTimerInterval); scanTimerInterval = null; }
   scanStepIndex = -1;
+}
+
+/* The cause of a failed session, for a TEST session only (the store owner checking an install). A shopper reads
+   what to do next; the console always has the cause. */
+function sessionErrorDetail(err) {
+  return typeof traceEnabled === "function" && traceEnabled() ? ` (${err?.message || err})` : "";
 }
 
 function showCamError(msg) {
@@ -6496,7 +6408,7 @@ async function mintEphemeralToken() {
     });
   } catch (e) {
     console.error("[PEAR] mintEphemeralToken() - network error (server unreachable?):", e?.message || e);
-    throw new Error(byLang("לא ניתן להגיע לשרת הטוקנים (", "Couldn't reach the connection server (") + (e?.message || e) + ")");
+    throw new Error("connection server unreachable (" + (e?.message || e) + ")");
   }
 
   let data = {};
@@ -6522,13 +6434,13 @@ async function mintEphemeralToken() {
         : resp.status !== 405
         ? "\n  → Check that DECART_API_KEY in .env is set to a valid dct_… key from platform.decart.ai"
         : "\n  → Open the fitting room via http://localhost:3000/fitting-room/ (the Express server)");
-    throw new Error(byLang("מינטינג טוקן נכשל: ", "Couldn't start the connection: ") + detail);
+    throw new Error("connection could not start: " + detail);
   }
   /* `t` - a SEALED ticket the edge opens (server.js mintToken, lib/rt-proxy.js, 2026-10-03): the engine's key
      and model never reach this page in readable form. */
   if (!data.t) {
     console.error("[PEAR] mintEphemeralToken() - response OK but no ticket:", data);
-    throw new Error(byLang("השרת לא החזיר כרטיס חיבור תקין.", "The server didn't return a valid connection ticket."));
+    throw new Error("the server returned no valid connection ticket");
   }
   data.apiKey = data.t;
   data.expiresAt = data.exp;
@@ -7000,8 +6912,8 @@ function inputGateHeld() {
 async function resolveInitialConditioning(item) {
   const refuse = (why) => {
     const en = `The selected garment could not be loaded, so the session was not started (${why})`;
-    const e = new Error(typeof byLang === "function" ? byLang("לא ניתן לטעון את תמונת הבגד שנבחר - המדידה לא הופעלה · " + en, en)
-                                                     : "לא ניתן לטעון את תמונת הבגד שנבחר - המדידה לא הופעלה · " + en);
+    const e = new Error(typeof byLang === "function" ? byLang("לא ניתן לטעון את תמונת הבגד שנבחר · " + en, en)
+                                                     : "לא ניתן לטעון את תמונת הבגד שנבחר · " + en);
     e.isNoGarment = true;
     return e;
   };
@@ -7315,7 +7227,7 @@ function buildRealtimeConnectOpts(gen) {
          "did this already fire" gating needed for a just-once toast. The badge (setConn
          above) is the persistent indicator; this is the attention-catching one, matching
          the existing pattern for other state changes (e.g. the orientation flip toast). */
-      if (state === "reconnecting") toast((typeof byLang === "function" ? byLang("מתחבר מחדש…", "Reconnecting…") : "מתחבר מחדש…"));
+      if (state === "reconnecting") toast((typeof byLang === "function" ? byLang("מתחבר מחדש", "Reconnecting") : "מתחבר מחדש"));
       else if ((state === "connected" || state === "generating") && prevState === "reconnecting") {
         toast((typeof byLang === "function" ? byLang("החיבור חזר", "Reconnected") : "החיבור חזר"));
       }
@@ -7648,7 +7560,7 @@ async function connectRealtime({ force = false } = {}) {
 
     rtClient.on("error", (err) => {
       console.error("[session] render engine error:", err?.message || String(err));
-      showCamError(byLang("שגיאת חיבור: ", "Connection error: ") + (err?.message || err));
+      showCamError(byLang("החיבור נקטע. נסו שוב בעוד רגע.", "The connection dropped. Please try again in a moment.") + sessionErrorDetail(err));
     });
 
     connState = (rtClient.getConnectionState && rtClient.getConnectionState()) || "connected";
@@ -7876,7 +7788,7 @@ function waitConnected(timeout) {
     (function poll() {
       if (isLive()) return resolve();
       if (connState === "error" || connState === "disconnected") return reject(new Error("session " + connState));
-      if (Date.now() - start > timeout) return reject(new Error((typeof byLang === "function" ? byLang("timeout מחכה לחיבור (", "Timed out waiting for the connection (") : "timeout מחכה לחיבור (") + connState + ")"));
+      if (Date.now() - start > timeout) return reject(new Error("timed out waiting for the connection (" + connState + ")"));
       setTimeout(poll, 50);
     })();
   });
@@ -9346,13 +9258,13 @@ let assetPrepGateOwned = false;
 
 /** Bilingual copy per phase. Keyed by the same constants the state machine uses. */
 const PREP_PHASE_COPY = {
-  [PREP_PHASE_CLASSIFY]: "מאמתים את תמונות הבגד · Verifying garment assets",
-  [PREP_PHASE_PRELOAD]:  "מכינים את קובצי התמונה · Preloading image data",
-  [PREP_PHASE_READY]:    "מוכן · Ready",
+  [PREP_PHASE_CLASSIFY]: "טוענים את תמונות הפריט",
+  [PREP_PHASE_PRELOAD]:  "מכינים את התמונות למדידה",
+  [PREP_PHASE_READY]:    "מוכן",
 };
 const PREP_PHASE_COPY_EN = {
-  [PREP_PHASE_CLASSIFY]: "Verifying garment assets",
-  [PREP_PHASE_PRELOAD]:  "Preloading image data",
+  [PREP_PHASE_CLASSIFY]: "Loading the item photos",
+  [PREP_PHASE_PRELOAD]:  "Preparing the photos",
   [PREP_PHASE_READY]:    "Ready",
 };
 
@@ -9640,7 +9552,10 @@ async function preloadGarmentAssets() {
   const look = resolveLook();
   const items = (look ? [look.top, look.bottom] : [activeItem]).filter(Boolean);
   const el = $("scanSub");
-  const setText = (msg) => { if (el) el.textContent = msg; };
+  /* What the shopper reads while the photos load: one plain line. The per-asset checks ("Front [OK]") used to be
+     printed here, on the shopper's loading screen; they are the console's (support view). */
+  const setText = (msg) => { console.log("[PEAR] preload:", msg); };
+  if (el) el.textContent = typeof t === "function" ? t("agPrepVerifying") : "";
 
   /* ── Progress milestones for the Liquid Glass overlay ──────────────────────
      The denominator is counted in ASSETS THIS RUN WILL ACTUALLY TOUCH (front
@@ -9671,9 +9586,9 @@ async function preloadGarmentAssets() {
     const back  = distinctBackOf(item, g);
     const label = item.name || item.garmentType || "garment";
 
-    setText((typeof byLang === "function" ? byLang("בודק תמונות בגד… · ", "") : "בודק תמונות בגד… · ") + `Scanning Garment Assets… ${label} Front […]`);
+    setText(`${label} Front […]`);
     const frontBlob = front ? await garmentBlobCached(front) : null;
-    setText((typeof byLang === "function" ? byLang("בודק תמונות בגד… · ", "") : "בודק תמונות בגד… · ") + `Scanning Garment Assets… ${label} Front [${frontBlob ? "OK" : "FAIL"}]`);
+    setText(`${label} Front [${frontBlob ? "OK" : "FAIL"}]`);
     /* What Decart will actually be conditioned on, measured rather than assumed - see
        REFERENCE_MIN_EDGE_PX. Fire-and-forget and typeof-guarded: this function is extracted
        and run standalone by preload-composite (CLAUDE.md 2.6/2.7), where the helper above the
@@ -9688,7 +9603,7 @@ async function preloadGarmentAssets() {
 
     if (!back) { hasBack = false; continue; }
 
-    setText((typeof byLang === "function" ? byLang("בודק תמונות בגד… · ", "") : "בודק תמונות בגד… · ") + `Scanning Garment Assets… ${label} Back […]`);
+    setText(`${label} Back […]`);
     const backBlob = await garmentBlobCached(back);
     if (backBlob && typeof probeReferenceResolution === "function") probeReferenceResolution(backBlob, label, "back");
     let backOk = !!backBlob;
@@ -9712,7 +9627,7 @@ async function preloadGarmentAssets() {
           "\n  → garment:", label);
       }
     }
-    setText((typeof byLang === "function" ? byLang("בודק תמונות בגד… · ", "") : "בודק תמונות בגד… · ") + `Scanning Garment Assets… ${label} Back [${backOk ? "OK" : "FAIL"}]`);
+    setText(`${label} Back [${backOk ? "OK" : "FAIL"}]`);
     prepTick();
     if (!backOk) {
       console.warn("[PEAR] GARMENT_BACK failed pre-load validation - proceeding FRONT-ONLY -", label, back);
@@ -9740,7 +9655,7 @@ async function preloadGarmentAssets() {
        later one on the exact same item: this call is a no-op cache hit if the
        prewarm already finished, and the actual missing wait if it had not. */
     if (compositeActiveFor(item)) {
-      setText((typeof byLang === "function" ? byLang("מכינים תצוגה משולבת… · ", "") : "מכינים תצוגה משולבת… · ") + `Preparing combined view… ${label} […]`);
+      setText(`${label} combined view […]`);
       let composite = null;
       if (item.composite) {
         // Prefer the widget's own composite (it is the exact image the store page
@@ -9750,7 +9665,7 @@ async function preloadGarmentAssets() {
         if (!composite) console.warn("[PEAR] handed-over composite failed to decode during preload -", label);
       }
       if (!composite) composite = await createGarmentComposite(front, back);
-      setText((typeof byLang === "function" ? byLang("מכינים תצוגה משולבת… · ", "") : "מכינים תצוגה משולבת… · ") + `Preparing combined view… ${label} [${composite ? "OK" : "FAIL"}]`);
+      setText(`${label} combined view [${composite ? "OK" : "FAIL"}]`);
       prepTick();
       if (!composite) {
         console.warn("[PEAR] COMPOSITE failed pre-load validation - proceeding FRONT-ONLY -", label);
@@ -12019,7 +11934,8 @@ function createOrientationWatcher() {
       if (!backBlob) {
         console.error("[PEAR] CRITICAL: GARMENT_BACK unavailable at flip time; holding FRONT_MODE -", GARMENT_BACK);
         settleFrontOnBackFailure();
-        toast((typeof byLang === "function" ? byLang("תמונת הגב אינה זמינה", "The back view isn't available") : "תמונת הגב אינה זמינה"));
+        /* the last string is only what the replay suite's sandbox records (it has no byLang) */
+        toast((typeof byLang === "function" ? byLang("אין תמונת גב לפריט הזה", "There is no back photo for this item") : "תמונת הגב אינה זמינה"));
         return;                           // keep showing the front instead of a blank/failed swap
       }
       // Content check: a Blob can fetch/decode fine and still be a broken-image/
@@ -12036,7 +11952,7 @@ function createOrientationWatcher() {
         console.error("[PEAR] CRITICAL: GARMENT_BACK decoded but looks like a blank/solid-color placeholder (no garment texture); holding FRONT_MODE -", GARMENT_BACK);
         _assetBlobCache.delete(GARMENT_BACK);   // don't keep serving this bad asset from cache
         settleFrontOnBackFailure();
-        toast((typeof byLang === "function" ? byLang("תמונת הגב אינה תקינה", "The back view image is invalid") : "תמונת הגב אינה תקינה"));
+        toast((typeof byLang === "function" ? byLang("אין תמונת גב לפריט הזה", "There is no back photo for this item") : "תמונת הגב אינה תקינה"));
         return;
       }
     } else if (GARMENT_FRONT) {
@@ -12150,7 +12066,9 @@ function createOrientationWatcher() {
       // release whatever the NEW one has since raised.
       if (disposed) return;
       orientHoldEnd("swap-complete");
-      toast(next === "back" ? (typeof byLang === "function" ? byLang("מציג גב · Back view", "Back view") : "מציג גב · Back view") : (typeof byLang === "function" ? byLang("מציג חזית · Front view", "Front view") : "מציג חזית · Front view"));
+      /* Said to nobody: a notice over the picture on every turn told the shopper what they were already looking at.
+         The call stays, silent, because the replay suite pins the watcher's actions one by one (orient-engine §1). */
+      toast(next === "back" ? "מציג גב · Back view" : "מציג חזית · Front view", { silent: true });
     } catch (e) {
       /* ── ROLL THE LOCK BACK - "I turned around and the back print was gone" ─────
          THE FAILURE THIS CLOSES. autoOrientation was advanced before the dispatch, and
@@ -12982,9 +12900,6 @@ function drawSectionLabel(ctx, text, anchorX, top, fontPx, align) {
    the second garment actually render. Returns ONE JPEG Blob for rtClient.set({ image }).
    Memoized per top+bottom URL pair; falls back to null (caller falls back to the
    top-only reference) on any decode/composite failure. */
-const LOOK_W   = 1024, LOOK_H = 2048, LOOK_SEP = 200;
-const LOOK_PAD = 44;                                // black gutter framing each half (isolated panel)
-const LOOK_BOX = (LOOK_H - LOOK_SEP) / 2;           // 924px per half
 const _lookStitchCache = new Map();   // `${topUrl} ${bottomUrl}` → Promise<Blob|null>  (LRU-capped, see BLOB_CACHE_MAX)
 
 /* ── Stitched Garment Composite Engine ───────────────────────────────────────────
@@ -13794,8 +13709,6 @@ function vtonState() {
   if (currentAngle !== AUTO_ANGLE) return null;
   return autoOrientation === "back" ? BACK_MODE : autoOrientation === "front" ? FRONT_MODE : PENDING_MODE;
 }
-const ANGLE_LABEL_HE = { front: "חזית", back: "גב",   side: "צד",   detail: "פרט",   auto: "אוטומטי AI" };
-const ANGLE_LABEL_EN = { front: "Front", back: "Back", side: "Side", detail: "Detail", auto: "AI Auto" };
 
 /** Ordered list of variant/colour keys an item ships (empty when it has no variants). */
 function colorsOf(item) {
@@ -13883,13 +13796,8 @@ function galleryOf(item) {
   return g;
 }
 
-/** Ordered list of angles this item actually ships an image for. */
+/** Ordered list of angles this item actually ships an image for. (eager-composite slices up to this line.) */
 function anglesOf(item) { const g = galleryOf(item); return ANGLES.filter((a) => g[a]); }
-
-/* Angles the LIVE rail offers: only WEARABLE ones the item actually ships. Excludes
-   inspection-only angles (e.g. `detail`), which are shown on the storefront PDP gallery
-   but are never a warp target - feeding a close-up macro to the VTON model degrades it. */
-function wearableAnglesOf(item) { const g = galleryOf(item); return WEARABLE_ANGLES.filter((a) => g[a]); }
 
 /* ── Two-view (front / back) completeness - mirrors catalog.js ────────────────
    FRONT and BACK are the two canonical VTON views. hasFrontView/hasBackView report
@@ -13905,17 +13813,16 @@ function wearableAnglesOf(item) { const g = galleryOf(item); return WEARABLE_ANG
    gated (they carry no requireBothViews flag). */
 function hasFrontView(item) { return !!(item && galleryOf(item).front); }
 function hasBackView(item)  { return !!(item && galleryOf(item).back); }
-function hasBothViews(item) { return hasFrontView(item) && hasBackView(item); }
 
 /* Reason a single garment can't go live (or null when it can). */
 function itemBlockReason(item) {
   if (!item) return null;
   const en = typeof byLang === "function" && byLang(false, true);
   if (!hasFrontView(item)) return en ? `${item.name || "This item"} has no front-view image`
-                                     : `ל־${item.name || "בגד זה"} אין תמונת חזית · no front-view image`;
+                                     : `אין תמונת חזית עבור ${item.name || "הפריט הזה"}`;
   if (item.requireBothViews && !hasBackView(item))
     return en ? `${item.name || "This item"} is missing a required back-view image`
-              : `ל־${item.name || "בגד זה"} חסרה תמונת גב · missing required back-view image`;
+              : `חסרה תמונת גב עבור ${item.name || "הפריט הזה"}`;
   return null;
 }
 
@@ -13949,11 +13856,11 @@ function liveBlockReason() {
 function itemPendingReason(item) {
   if (!item) return null;
   if (item._awaitingBackCorrection)
-    return typeof byLang === "function" ? byLang("עדיין מחפשים תצוגת גב לבגד, רק רגע · Still finding a back view for this item", "Still finding a back view for this item")
-                                        : "עדיין מחפשים תצוגת גב לבגד, רק רגע · Still finding a back view for this item";
+    return typeof byLang === "function" ? byLang("מכינים את תמונת הגב, עוד רגע", "Preparing the back photo, one moment")
+                                        : "מכינים את תמונת הגב, עוד רגע";
   if (item._compositeBuilding)
-    return typeof byLang === "function" ? byLang("מכינים תצוגה משולבת, רק רגע · Preparing the combined view", "Preparing the combined view")
-                                        : "מכינים תצוגה משולבת, רק רגע · Preparing the combined view";
+    return typeof byLang === "function" ? byLang("מכינים את התמונות, עוד רגע", "Preparing the photos, one moment")
+                                        : "מכינים את התמונות, עוד רגע";
   return null;
 }
 /* ── THE CLASSIFICATION GATE - "I faced forward and it printed the BACK graphic" ────
@@ -14043,8 +13950,8 @@ function livePendingReason() {
      that photo's back view is ready. typeof-guarded because the extract-based suites
      (pending-gate.test.mjs) run this function standalone with no module scope - §2.7. */
   if (typeof classifyPending !== "undefined" && classifyPending) {
-    return typeof byLang === "function" ? byLang("מאמתים את תמונות הבגד, רק רגע · Checking the garment photos", "Checking the garment photos")
-                                        : "מאמתים את תמונות הבגד, רק רגע · Checking the garment photos";
+    return typeof byLang === "function" ? byLang("טוענים את תמונות הפריט, עוד רגע", "Loading the item photos, one moment")
+                                        : "טוענים את תמונות הפריט, עוד רגע";
   }
   const look = resolveLook();
   if (look) return itemPendingReason(look.top) || itemPendingReason(look.bottom);
@@ -15186,7 +15093,7 @@ async function applyLook(top, bottom) {
 /* =============================================================================
    Size Override Selector - Screen 2 (Try-On room)
    ─────────────────────────────────────────────────────────────────────────
-   A glassmorphism button row injected below the active-garment chip. The scale
+   A row of size buttons injected below the item (styled in style.css). The scale
    depends on currentSizeCategory: adults get SIZE_SCALE (XS / S / M / L / XL /
    XXL / 3XL), children get CHILD_SIZE_SCALE (8 / 10 / 12 / 14 / 16 / 18) and no
    adult option is rendered at all.
@@ -15206,180 +15113,10 @@ function injectSizeSelector() {
      showed (adult buttons drawn over a kids-only item). Left removed, not disabled. */
   if (hasSizeCategoryMismatch()) return;
 
-  if (!$("pearSizeSelectorStyles")) {
-    const s = document.createElement("style");
-    s.id = "pearSizeSelectorStyles";
-    s.textContent = `
-      /* Liquid-glass size selector - matches the liquid-glass theme in style.css.
-         Light refractive pod, glass pill tiles, pear-green active glow.
-
-         LAYOUT FIX: this used to be ONE flex row - label, the button group, and
-         the "★ recommended" hint all as direct flex children of a single
-         align-items:center container with border-radius:100px (a full stadium
-         shape). That only looks right if everything fits on one line. With 7
-         sizes (SIZE_SCALE: XS/S/M/L/XL/XXL/3XL) plus the label and hint, a
-         narrow phone screen doesn't have room for that - .pear-sz-btns wraps
-         its own buttons onto 2-3 lines internally, and because it was still
-         just ONE item in an align-items:center row, the label and hint floated
-         to the VERTICAL CENTER of that now-tall wrapped block - landing
-         visually in the MIDDLE row of buttons instead of staying put, and the
-         100px stadium radius around 3 wrapped rows read as a broken blob
-         rather than a pill.
-         Fix: split into two always-separate rows - a header row (label + hint,
-         never touched by however many rows the buttons wrap to) stacked above
-         a button-grid row. A normal card radius replaces the stadium shape,
-         since this can genuinely be 1-3 rows tall depending on screen width. */
-      #pearSizeSelector {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        /* SPACING FIX: bottom margin was 4px - barely any air before the camera
-           stage directly below this pod. 20px gives it real breathing room. */
-        margin: 14px 0 20px;
-        padding: 12px 16px;
-        background: linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.18) 100%);
-        border: 1px solid rgba(255,255,255,0.55);
-        border-radius: 22px;
-        backdrop-filter: blur(25px) saturate(210%);
-        -webkit-backdrop-filter: blur(25px) saturate(210%);
-        box-shadow: 0 8px 32px rgba(0,0,0,0.10), inset 0 1px 0 rgba(255,255,255,0.6);
-      }
-      .pear-sz-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-      .pear-sz-label {
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        color: #5f7d00;
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-      /* SYMMETRY FIX: was a plain flex-wrap row with no justify-content (default
-         flex-start) and no fixed per-button width - with all 7 SIZE_SCALE entries
-         (XS/S/M/L/XL/XXL/3XL), that let however many happened to fit on line 1 (6)
-         wrap the single leftover (3XL) onto line 2, stuck to one edge with a big
-         empty gap beside it. Two changes fix this together:
-           • each button's flex-basis is pinned to calc(25% - 4.5px) - exactly
-             ("100% - 3 gaps of 6px" / 4) - so rows are ALWAYS a clean 4-then-3
-             split for these 7 sizes, not whatever the browser's organic wrap
-             happens to land on.
-           • justify-content:center centers each row's own content - including
-             the short 3-item second row, which now sits centered instead of
-             flush to one side. */
-      .pear-sz-btns {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-        justify-content: center;
-      }
-      .pear-sz-btn {
-        /* flex-basis pinned to a quarter-row (minus its share of the 6px gaps) so
-           these 7 buttons always land as a clean 4-then-3 split - see the
-           SYMMETRY FIX note on .pear-sz-btns above. min-width stays as a floor for
-           very narrow screens where 25% would otherwise shrink below readable. */
-        flex: 0 1 calc(25% - 4.5px);
-        min-width: 40px;
-        text-align: center;
-        padding: 7px 13px;
-        border-radius: 100px;
-        border: 1px solid rgba(255,255,255,0.55);
-        background: rgba(255,255,255,0.42);
-        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-        color: #3a362f;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: .04em;
-        cursor: pointer;
-        box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
-        transition: all .5s cubic-bezier(0.16, 1, 0.3, 1);
-      }
-      .pear-sz-btn:hover {
-        transform: translateY(-2px);
-        background: rgba(255,255,255,0.7);
-        border-color: rgba(var(--accent-rgb, 141, 182, 0),0.45);
-        color: #0a0a0b;
-        box-shadow: 0 8px 22px rgba(0,0,0,0.12);
-      }
-      .pear-sz-btn:active { transform: scale(0.94); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-      .pear-sz-btn.is-active {
-        background: rgba(var(--accent-rgb, 141, 182, 0),0.16);
-        border-color: rgba(var(--accent-rgb, 141, 182, 0),0.55);
-        color: #5f7d00;
-        box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 141, 182, 0),0.25), 0 6px 20px rgba(var(--accent-rgb, 141, 182, 0),0.25),
-                    inset 0 0 12px rgba(var(--accent-rgb, 141, 182, 0),0.18);
-        animation: pearSzPulse 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-      }
-      @keyframes pearSzPulse {
-        0%, 100% { box-shadow: 0 0 0 1px rgba(var(--accent-rgb, 141, 182, 0),0.22), 0 6px 20px rgba(var(--accent-rgb, 141, 182, 0),0.22), inset 0 0 12px rgba(var(--accent-rgb, 141, 182, 0),0.16); }
-        50%      { box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 141, 182, 0),0.30), 0 10px 28px rgba(var(--accent-rgb, 141, 182, 0),0.34), inset 0 0 18px rgba(var(--accent-rgb, 141, 182, 0),0.28); }
-      }
-      .pear-sz-hint {
-        /* margin-left:auto removed - .pear-sz-head's own justify-content:space-between
-           now positions this, no longer needs to fight for its own space. */
-        font-size: 10px;
-        font-weight: 600;
-        color: #6b6b70;
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-      /* ── Sold out ────────────────────────────────────────────────────────────
-         Struck through and dimmed, but still a live button - see the "MARKED, NEVER
-         REMOVED AND NEVER DISABLED" note on the markup below for why it stays
-         pressable. Kept ABOVE .is-active in specificity terms by combining the two
-         classes, so the recommended-and-sold-out case reads as both rather than
-         letting the green active glow paint over the strike.
-         opacity is deliberately not used on the button itself: it would fade the
-         pear-green active ring too, and a size can be both selected and sold out. */
-      .pear-sz-btn.is-oos {
-        text-decoration: line-through;
-        text-decoration-thickness: 1.5px;
-        text-decoration-color: rgba(190, 60, 60, 0.75);
-        color: #9a9aa0;
-        background: rgba(255,255,255,0.28);
-        border-color: rgba(0,0,0,0.10);
-        box-shadow: none;
-      }
-      .pear-sz-btn.is-oos:hover {
-        color: #6b6b70;
-        background: rgba(255,255,255,0.42);
-        border-color: rgba(0,0,0,0.16);
-        box-shadow: 0 4px 14px rgba(0,0,0,0.08);
-      }
-      .pear-sz-btn.is-oos.is-active {
-        color: #5f7d00;
-        background: rgba(var(--accent-rgb, 141, 182, 0),0.12);
-        border-color: rgba(var(--accent-rgb, 141, 182, 0),0.45);
-      }
-      /* The legend - a third child of #pearSizeSelector, which is a COLUMN flex
-         container, so it already gets its own full-width row from align-items:stretch
-         and the 8px column gap. No flex-basis here on purpose: in a column container
-         the main axis is the HEIGHT, so a 100% flex-basis would size this to the whole
-         pod rather than making it span the width.
-         Shown struck through because that IS what it is explaining - the key and the
-         thing it describes are the same mark. */
-      .pear-sz-foot {
-        text-align: center;
-        font-size: 10px;
-        font-weight: 600;
-        color: #9a9aa0;
-        text-decoration: line-through;
-        text-decoration-color: rgba(190, 60, 60, 0.75);
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .pear-sz-btn.is-active { animation: none; }
-      }
-    `;
-    document.head.appendChild(s);
-  }
-
   const row = document.createElement("div");
   row.id = "pearSizeSelector";
-  row.setAttribute("aria-label", "Size override selector");
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", t("focusSizeWord"));
 
   /* THE PRODUCT'S OWN SIZES WIN. Rendering a generic XS-3XL ladder over a garment the
      storefront sells in 8/10/12/14/16 was the second half of the FOX kids-tee report:
@@ -15422,8 +15159,8 @@ function injectSizeSelector() {
      status in its accessible name, where a sighted shopper reads it off the styling and
      a screen-reader user hears it (the strike-through alone carries no semantics).
 
-     The ★ still marks the recommendation even when it is the sold-out one - it IS
-     still their size, which is exactly what the notice on Screen 1 says. */
+     The recommendation keeps its mark (.is-rec, and named in the row's hint) even when it is the
+     sold-out one - it IS still their size, which is exactly what the notice on Screen 1 says. */
   /* Defined INSIDE this function, not beside it, per CLAUDE.md §2.6: this block is
      sliced out of app.js by kids-product-sizes.test.mjs on its opening line, so a
      module-scope helper called from in here would simply not exist in the extracted
@@ -15435,24 +15172,29 @@ function injectSizeSelector() {
     const isActive = sz === current;
     const isRec    = sz === currentUserSize;
     const isOos    = isSizeSoldOut(sz);
-    const cls = "pear-sz-btn" + (isActive ? " is-active" : "") + (isOos ? " is-oos" : "");
+    const cls = "pear-sz-btn" + (isActive ? " is-active" : "") + (isRec ? " is-rec" : "") + (isOos ? " is-oos" : "");
     // esc() on the accessible name only: `sz` itself is already emitted raw as button
     // text by the shipped code above, and the ladder it comes from is built from
     // parseSizeList()-normalised tokens.
     const aria = isOos ? ` aria-label="${esc(sz + " - " + oosLabel)}"` : "";
-    return `<button class="${cls}" data-sz="${sz}" type="button" aria-pressed="${isActive}"${aria}>${sz}${isRec ? " ★" : ""}</button>`;
+    return `<button class="${cls}" data-sz="${sz}" type="button" aria-pressed="${isActive}"${aria}>${sz}</button>`;
   }).join("");
 
   const anySoldOut = scale.some((sz) => isSizeSoldOut(sz));
+  /* EVEN ROWS. The row used to wrap wherever the browser ran out of width, which left one size alone under the
+     others. The columns are chosen from the count: one row up to six sizes, then two (or more) equal ones. */
+  const n = scale.length;
+  const cols = n <= 6 ? n : n <= 12 ? Math.ceil(n / 2) : 6;
   row.innerHTML =
     `<div class="pear-sz-head">` +
-      `<span class="pear-sz-label">${byLang("מידה · Size", "Size")}</span>` +
-      (currentUserSize ? `<span class="pear-sz-hint">${t("szRecommendedHint")}</span>` : "") +
+      `<span class="pear-sz-label" data-i18n="focusSizeWord">${t("focusSizeWord")}</span>` +
+      (currentUserSize && scale.includes(currentUserSize)
+        ? `<span class="pear-sz-hint">${esc(tf("szRecommendedHint", { size: currentUserSize }))}</span>` : "") +
     `</div>` +
-    `<div class="pear-sz-btns">${btnHtml}</div>` +
+    `<div class="pear-sz-btns" style="--sz-cols:${cols}"${n < 4 ? " data-few" : ""}>${btnHtml}</div>` +
     // Legend, printed only when there is something for it to explain - it is the only
     // thing that tells a shopper what the struck-through tiles mean.
-    (anySoldOut ? `<div class="pear-sz-foot">${esc(oosLabel)}</div>` : "");
+    (anySoldOut ? `<div class="pear-sz-foot">${esc(t("szSoldOutLegend"))}</div>` : "");
 
   row.addEventListener("click", (e) => {
     const btn = e.target.closest(".pear-sz-btn");
@@ -15509,15 +15251,18 @@ function setSizeOverride(size) {
   const onLadder = currentSizeCategory === "adult" &&
     ladder.includes(currentUserSize) && ladder.includes(size);
   const delta = getSizeDelta();
-  if (!onLadder) {
-    toast(byLang(`מידה שנבחרה: <b>${size}</b>`, `Selected size: <b>${size}</b>`));
-  } else if (delta < 0) {
-    toast(byLang(`מידה <b>${size}</b> - הלבוש יראה הדוק יותר`, `Size <b>${size}</b> - the garment will look tighter`));
-  } else if (delta > 0) {
-    toast(byLang(`מידה <b>${size}</b> - הלבוש יראה גדול יותר`, `Size <b>${size}</b> - the garment will look looser`));
-  } else {
-    toast(byLang(`מידה <b>${size}</b> - התאמה מדויקת`, `Size <b>${size}</b> - true to size`));
-  }
+  const fitKey = !onLadder ? "" : delta < 0 ? "sizeFitTighter" : delta > 0 ? "sizeFitLooser" : "sizeFitExact";
+  const shown = escHtml(size);
+  toast(`<span class="toast__size">${shown}</span><span class="toast__body"><b>${escHtml(tf("sizePicked", { size }))}</b>` +
+        (fitKey ? `<span>${escHtml(t(fitKey))}</span>` : "") + `</span>`);
+  paintPersonalTitle();
+}
+
+/* The title names the size on the shopper NOW - the chosen one, else the recommended. It used to keep the
+   recommended size while another one was being tried on. */
+function paintPersonalTitle() {
+  const el = $("final-size-text");
+  if (el) el.innerText = formatSizeLabel(activeTryOnSize || currentUserSize) || "-";
 }
 
 /* =============================================================================
@@ -15755,6 +15500,7 @@ let PEAR_OTP_PENDING = null;   // { deviceId, name, email } | null
    instead of registering a new one. Null for every other identity-gate path. */
 let PEAR_REAUTH_USER = null;   // { id, name, email, height, weight } | null
 let otpCountdownTimer = null;
+let otpEndsAt = 0;   // when the code on screen lapses - a refresh carries on from here
 const OTP_COUNTDOWN_SECONDS = 60;
 
 function hideAllScreen1Forms() {
@@ -15988,8 +15734,10 @@ function showSizeForm(opts) {
     const saved = PEAR_USER && PEAR_USER.gender === "male" ? "men" : PEAR_USER && PEAR_USER.gender === "female" ? "women" : null;
     if (saved && !currentUserGender) setGender(saved);
   } catch {}
+  if (typeof resumeSizeForm === "function") resumeSizeForm();
   try { calculateSize(); } catch {}
   setupConsentPanel();   // terms & accuracy consent - see COMPLIANCE above
+  if (typeof resumeRoom === "function") resumeRoom();
 }
 
 /* THE single decision point for what a visitor sees once we know who they are
@@ -16019,10 +15767,13 @@ function routeUser(user) {
 
   const hasProfile = user && isSaneProfile(Number(user.height), Number(user.weight));
 
-  if (hasProfile && !isMeasurementsRefreshDue()) {
+  /* A refresh while the measurements were being edited goes back to editing them. */
+  const wasEditing = typeof resumedPlace !== "undefined" && resumedPlace && resumedPlace.screen === "size";
+  if (hasProfile && !isMeasurementsRefreshDue() && !wasEditing) {
     hideAllScreen1Forms();
     const setIf = (id, v) => { const el = $(id); if (el && v != null && v !== "") el.value = String(v); };
     setIf("height", user.height); setIf("weight", user.weight);
+    if (typeof resumeSizeForm === "function") resumeSizeForm();   // the optional measurements are not on the profile
     /* The size is a server answer now (calculateSize()'s doc), so the skip decision waits
        for it - the forms are already hidden, which is the same "checking…" state the
        pear-returning-check class paints on load. calculateSize() never rejects; a failed
@@ -16091,8 +15842,8 @@ async function onSizeFormContinue() {
 }
 
 /* =============================================================================
-   PROFILE BUTTON (Feature 3) - top-right corner, always visible in the fitting
-   room once a user is known. Click reveals name/email/height/weight + logout.
+   PROFILE BUTTON (Feature 3) - the person icon at the end of the header, on every screen
+   once a user is known. Click reveals name/email/height/weight + logout.
    Hidden entirely while PEAR_USER is null (nothing to show pre-login).
    ============================================================================= */
 /* First letter of first name + first letter of last name; a single-word name
@@ -16110,11 +15861,8 @@ function updateProfileButton() {
   if (!PEAR_USER) { btn.hidden = true; closeProfileDropdown(); return; }
   btn.hidden = false;
 
-  const initials = getInitials(PEAR_USER.name);
-  const initial = $("profileInitial");
-  if (initial) initial.textContent = initials;
   const avatar = $("profileAvatar");
-  if (avatar) avatar.textContent = initials;
+  if (avatar) avatar.textContent = getInitials(PEAR_USER.name);
 
   const nameEl = $("profileName"), emailEl = $("profileEmail");
   if (nameEl) nameEl.textContent = PEAR_USER.name || "-";
@@ -16122,21 +15870,18 @@ function updateProfileButton() {
 
   // (no age row - the field is gone; see the "AGE - REMOVED" note)
   const heightEl = $("profileHeight"), weightEl = $("profileWeight");
-  if (heightEl) heightEl.textContent = PEAR_USER.height != null ? `${PEAR_USER.height} ${byLang('ס"מ', "cm")}` : "-";
-  if (weightEl) weightEl.textContent = PEAR_USER.weight != null ? `${PEAR_USER.weight} ${byLang('ק"ג', "kg")}` : "-";
+  if (heightEl) heightEl.textContent = PEAR_USER.height != null ? `${PEAR_USER.height} ${byLang("ס״מ", "cm")}` : "-";
+  if (weightEl) weightEl.textContent = PEAR_USER.weight != null ? `${PEAR_USER.weight} ${byLang("ק״ג", "kg")}` : "-";
 
   const sizeEl = $("profileSize");
   if (sizeEl) {
-    const sizeText = $("final-size-text");
-    // sizeText already carries the "(Kids)" suffix when applicable - #final-size-text
-    // is set via formatSizeLabel() in goToFitting(). The fallback needs its own call
-    // since currentUserSize itself is always the raw, unformatted chart code.
-    sizeEl.textContent = (sizeText && sizeText.innerText.trim()) || formatSizeLabel(currentUserSize) || "-";
+    // The shopper's own size, not the one being tried on. formatSizeLabel() adds the "(Kids)" suffix.
+    sizeEl.textContent = formatSizeLabel(currentUserSize) || "-";
   }
 }
 
-function openProfileDropdown()  { updateProfileButton(); const p = $("profileDropdown"); if (p) p.hidden = false; }
-function closeProfileDropdown() { const p = $("profileDropdown"); if (p) p.hidden = true; }
+function openProfileDropdown()  { updateProfileButton(); const p = $("profileDropdown"); if (p) p.hidden = false; $("profileBtn")?.setAttribute("aria-expanded", "true"); }
+function closeProfileDropdown() { const p = $("profileDropdown"); if (p) p.hidden = true; $("profileBtn")?.setAttribute("aria-expanded", "false"); }
 function toggleProfileDropdown() {
   const p = $("profileDropdown");
   if (!p) return;
@@ -16145,9 +15890,16 @@ function toggleProfileDropdown() {
 
 /* "התנתקות" - clear everything that identifies this browser (device id, the
  * measurements-refresh clock, and the legacy pre-refactor body-profile cache
- * key some browsers may still carry) and reload, landing fresh on the gate. */
+ * key some browsers may still carry) and reload, landing fresh on the gate.
+ * The next person on this browser is asked for their own consent and never sees this one's garments. The
+ * reload must not write or read back the place kept for a refresh (savePlace): that would refill the form
+ * with the details of whoever just left. */
 function logoutUser() {
+  placeForgotten = true;
   try {
+    sessionStorage.removeItem(PLACE_KEY);
+    localStorage.removeItem(PEAR_CONSENT_KEY);
+    localStorage.removeItem(TRIED_KEY);
     localStorage.removeItem(PEAR_DEVICE_KEY);
     localStorage.removeItem(PEAR_LAST_MEASUREMENTS_KEY);
     localStorage.removeItem(PEAR_LAST_AUTH_KEY);
@@ -16178,6 +15930,11 @@ function setupProfileButton() {
       if (!panel || panel.hidden) return;
       if (panel.contains(e.target) || (btnEl && btnEl.contains(e.target))) return;
       closeProfileDropdown();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !$("profileDropdown") || $("profileDropdown").hidden) return;
+      closeProfileDropdown();
+      $("profileBtn")?.focus();
     });
   }
   updateProfileButton();
@@ -16211,133 +15968,30 @@ function exitFullscreenCompat() {
   return exit ? exit.call(document) : Promise.reject(new Error("Fullscreen API unavailable"));
 }
 
-/* #fullscreenToggleBtn's track geometry (style.css .fs-switch__seg / __thumb -
-   keep these two in sync with that file if the pill is ever resized). Fixed,
-   not measured at runtime: the switch is a constant icon-only size at every
-   breakpoint, so there's no responsive case where the CSS and this constant
-   could legitimately disagree, and skipping getBoundingClientRect() on every
-   pointermove avoids a layout read on the drag's hot path. */
-const FS_SWITCH_SEG_W = 34;   // fallback only - .fs-switch__thumb is authoritative
-
-/* The premise above ("a constant icon-only size at every breakpoint") no longer
-   holds: style.css scales this switch down at ≤600px so the phone header row
-   can seat five controls without overlap, so a hardcoded 34 would snap the
-   thumb ~6px past the segment it is aiming at. The thumb's CSS width is
-   authored to equal exactly one segment (both are var(--fs-seg-w)), so reading
-   it gives the live value. Read once per gesture - the drag handlers already
-   call getBoundingClientRect() on the track every pointermove, so this adds no
-   layout read to the hot path that was not already there. */
-function fsSegW(btn) {
-  const thumb = btn.querySelector(".fs-switch__thumb");
-  return thumb?.offsetWidth || FS_SWITCH_SEG_W;
-}
-
 function setupFullscreenToggle() {
   const btn = $("fullscreenToggleBtn");
   if (!btn || btn.dataset.wired) return;
-
-  if (!fullscreenSupported()) {
-    btn.hidden = true;   // Alternative Mode - no dead control left in the header
-    return;
-  }
+  if (!fullscreenSupported()) { btn.hidden = true; return; }   // no dead control left in the header
   btn.dataset.wired = "1";
 
-  const segNormal = btn.querySelector(".fs-switch__seg--normal");
-  const segFull   = btn.querySelector(".fs-switch__seg--full");
-
-  const setThumbX = (px) => btn.style.setProperty("--thumb-x", px + "px");
-
-  // Reflects the CONFIRMED fullscreen state (not a live drag position) onto
-  // the thumb/segments/aria - called on init and on every real fullscreenchange,
-  // never mid-drag (the drag handlers move the thumb directly for 1:1 tracking,
-  // see pointermove below).
-  function syncState() {
+  // The CONFIRMED state, on init and on every real fullscreenchange - never the click's guess.
+  const syncState = () => {
     const active = isFullscreenActive();
-    btn.setAttribute("aria-checked", String(active));
-    btn.setAttribute("aria-label", t(active ? "fullscreenExitAria" : "fullscreenToggleAria"));
-    if (segNormal) segNormal.classList.toggle("is-active", !active);
-    if (segFull)   segFull.classList.toggle("is-active", active);
-    setThumbX(active ? fsSegW(btn) : 0);
-  }
-
-  // A rejected request (most commonly: an embedding host iframe whose <iframe>
-  // tag never granted the "fullscreen" Permissions-Policy value) hides the
-  // control entirely rather than leaving a control stuck out of sync with
-  // reality - the "Alternative Mode: Clean Hide".
-  function requestMode(wantFull) {
-    const action = wantFull ? requestFullscreenCompat() : exitFullscreenCompat();
-    action.catch((err) => {
+    const key = active ? "fullscreenExitAria" : "fullscreenToggleAria";
+    btn.setAttribute("aria-pressed", String(active));
+    btn.setAttribute("data-i18n-aria", key);
+    btn.setAttribute("data-i18n-title", key);
+    btn.setAttribute("aria-label", t(key));
+    btn.title = t(key);
+  };
+  btn.addEventListener("click", () => {
+    (isFullscreenActive() ? exitFullscreenCompat() : requestFullscreenCompat()).catch((err) => {
       console.warn("[PEAR] fullscreen toggle failed - hiding the control:", err?.message || err);
       btn.hidden = true;
     });
-  }
-
-  // ── Press-and-drag physics ────────────────────────────────────────────────
-  // One pointer-event trio handles BOTH a plain tap on either half AND a real
-  // drag: every gesture - 0px of movement or 40px of it - ends in pointerup,
-  // which reads the thumb's live position and snaps to whichever half it's
-  // closer to. There is no separate "click" handler and no risk of the two
-  // paths double-firing.
-  let dragging = false;
-  let pointerId = null;
-  let segW = fsSegW(btn);   // refreshed at each pointerdown (breakpoint may have changed)
-
-  btn.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    pointerId = e.pointerId;
-    btn.setPointerCapture(pointerId);
-    btn.classList.add("is-dragging");   // suspends the CSS spring so the thumb tracks 1:1, no lag
-    segW = fsSegW(btn);   // one read per gesture; the switch cannot resize mid-drag
-    const r = btn.getBoundingClientRect();
-    const x = Math.max(0, Math.min(segW, e.clientX - r.left - segW / 2));
-    setThumbX(x);
-    e.preventDefault();   // no text-selection/scroll gesture fighting the drag
   });
-
-  btn.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const r = btn.getBoundingClientRect();
-    const x = Math.max(0, Math.min(segW, e.clientX - r.left - segW / 2));
-    setThumbX(x);
-  });
-
-  function endDrag(e) {
-    if (!dragging) return;
-    dragging = false;
-    try { btn.releasePointerCapture(pointerId); } catch { /* already released - browsers auto-release on pointerup anyway */ }
-    btn.classList.remove("is-dragging");   // re-arms the spring for the snap below
-    const r = btn.getBoundingClientRect();
-    const wantFull = (e.clientX - r.left) > r.width / 2;
-    if (wantFull !== isFullscreenActive()) requestMode(wantFull);
-    else setThumbX(wantFull ? segW : 0);   // released back where it started - just re-settle
-  }
-  btn.addEventListener("pointerup", endDrag);
-  btn.addEventListener("pointercancel", endDrag);
-
-  // ── Keyboard ───────────────────────────────────────────────────────────────
-  btn.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== " " && e.key !== "Enter") return;
-    e.preventDefault();
-    if (e.key === "ArrowLeft")       requestMode(false);
-    else if (e.key === "ArrowRight") requestMode(true);
-    else                             requestMode(!isFullscreenActive());   // Space/Enter - simple toggle
-  });
-
   document.addEventListener("fullscreenchange", syncState);
   document.addEventListener("webkitfullscreenchange", syncState);
-  // This switch is NO LONGER a fixed size at every breakpoint (style.css scales
-  // it down at ≤600px, and again at ≤389px, so the phone header row fits), so
-  // the thumb's snapped position - written in pixels - has to be re-derived
-  // whenever the viewport crosses one of those widths. Without this, dragging a
-  // desktop window narrow while fullscreen is active leaves the thumb parked at
-  // the old, wider offset, hanging off the end of its own track.
-  // Skipped mid-drag: the pointer owns the thumb until it is released.
-  let resettleQueued = false;
-  addEventListener("resize", () => {
-    if (dragging || resettleQueued) return;
-    resettleQueued = true;
-    requestAnimationFrame(() => { resettleQueued = false; syncState(); });
-  }, { passive: true });
   syncState();
 }
 
@@ -16540,6 +16194,7 @@ function showIdentityGate(opts) {
     }
   });
   if (errEl) errEl.hidden = true;
+  if (typeof resumeIdentity === "function") resumeIdentity();
 }
 
 /* Step 0 for EVERY visit. NOTE: this re-adds a device-id auto-skip that an
@@ -16600,9 +16255,10 @@ function stopOtpCountdown() {
   if (otpCountdownTimer) { clearInterval(otpCountdownTimer); otpCountdownTimer = null; }
 }
 
-function startOtpCountdown() {
+function startOtpCountdown(seconds = OTP_COUNTDOWN_SECONDS) {
   stopOtpCountdown();
-  let remaining = OTP_COUNTDOWN_SECONDS;
+  let remaining = seconds;
+  otpEndsAt = Date.now() + seconds * 1000;
   const el = $("otp-countdown");
   const render = () => { if (el) el.textContent = remaining > 0 ? `${remaining} ${t("otpSecondsRemaining")}` : t("otpExpired"); };
   render();
@@ -16643,7 +16299,7 @@ function startOtpCountdown() {
    dispatch, `disabled` is what the shopper can SEE.  */
 const OTP_IN_FLIGHT = { send: false, verify: false };
 
-function showOtpScreen(email) {
+function showOtpScreen(email, seconds) {
   const idForm  = $("identityForm");
   const otpForm = $("screen-otp");
   if (idForm)  { idForm.hidden = true; idForm.style.display = "none"; }
@@ -16660,7 +16316,7 @@ function showOtpScreen(email) {
   if (input) { input.value = ""; input.focus(); }
   const errEl = $("otp-error");
   if (errEl) errEl.hidden = true;
-  startOtpCountdown();
+  startOtpCountdown(seconds);
 }
 
 function hideOtpScreen() {
@@ -17221,15 +16877,6 @@ function setupLiveTimer() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { setLiveTimerMenu(false); btn.focus(); } });
   /* The value label carries a translated unit - repaint it on a language toggle. */
   document.addEventListener("pear:languagechanged", renderLiveTimer);
-  /* The button sits in a row beside the LIVE badge (style.css "Camera guide + self-timer"). The
-     badge's width is measured, not assumed, so a different font cannot slide the two together. */
-  const badge = $("liveBadge"), cardEl = card();
-  if (badge && cardEl && typeof ResizeObserver === "function") {
-    new ResizeObserver(() => {
-      const w = badge.offsetWidth;
-      if (w > 0) cardEl.style.setProperty("--cam-live-w", `${w}px`);
-    }).observe(badge);
-  }
 }
 
 /**
@@ -17482,6 +17129,7 @@ function showCamGuide() {
   if (!g) { openCameraFromButton(); return; }
   g.hidden = false;
   card().classList.add("show-guide");
+  card().scrollIntoView({ behavior: "smooth", block: "start" });
   requestAnimationFrame(() => $("camGuideGo")?.focus({ preventScroll: true }));
 }
 
@@ -18483,7 +18131,7 @@ async function applyConditioningWithRecovery() {
              they did before this recovery existed. */
           const e = new Error((typeof byLang === "function" && byLang(false, true))
             ? `Timed out applying the garment (the render engine did not answer${label ? " - " + label : ""})`
-            : `timeout ממתין ליישום הבגד (rtClient.set לא הגיב${label ? " - " + label : ""})`);
+            : `timeout ממתין ליישום הבגד (המנוע לא הגיב${label ? " - " + label : ""})`);
           e.isApplyTimeout = true;
           reject(e);
         }, budgetMs);
@@ -18510,7 +18158,7 @@ async function applyConditioningWithRecovery() {
     if (!err || !err.isApplyTimeout) throw err;   // a definite failure - see race()'s note
     console.warn("[PEAR] initial apply did not land -", err?.message || err,
       "\n  → resetting the realtime client once and retrying with a lightweight payload");
-    toast((typeof byLang === "function" ? byLang("מרענן חיבור מדידה... · Refreshing the fitting connection…", "Refreshing the fitting connection…") : "מרענן חיבור מדידה... · Refreshing the fitting connection…"));
+    toast((typeof byLang === "function" ? byLang("מרעננים את החיבור, עוד רגע מתחילים", "Refreshing the connection, almost there") : "מרעננים את החיבור, עוד רגע מתחילים"));
 
     /* FLUSH FIRST, then reset. The queue may still hold the write that never came back,
        and its epoch must be retired before a new session's first write is queued behind
@@ -18743,7 +18391,7 @@ async function goLive() {
     ensureOnline().then(online => {
       if (!online) {
         console.warn("[go-live] health probe returned offline - proceeding anyway");
-        toast(byLang("בדיקת קישוריות לא הצליחה - ממשיכים בניסיון חיבור", "Connectivity check failed - trying to connect anyway"));
+        toast(byLang("החיבור איטי כרגע. ממשיכים לנסות.", "The connection is slow right now. Still trying."));
       }
     });
 
@@ -18758,10 +18406,8 @@ async function goLive() {
     // exactly what to fix. cameraLooksBlack() only inspects local pixels; it sends
     // nothing to any API.
     if (await cameraLooksBlack()) {
-      showCamError(byLang("זוהה מסך שחור. הפעל את המצלמה או הסר חסימה מהעדשה כדי להמשיך. " +
-        "(Black screen detected. Please turn on your camera or remove any obstacles to proceed.)",
-        "Black screen detected. Please turn on your camera or remove any obstacles to proceed."));
-      toast(byLang("מסך שחור - המדידה לא הופעלה כדי לחסוך קרדיטים", "Black screen - the fitting wasn't started, to save credits"));
+      showCamError(byLang("המצלמה מציגה מסך שחור. בדקו שהעדשה לא מכוסה ושהמצלמה פועלת, ונסו שוב.",
+        "The camera shows a black picture. Check that the lens isn't covered and the camera is on, then try again."));
       return;   // finally{} resets busy + the capture button; no billed session opened
     }
 
@@ -18801,9 +18447,7 @@ async function goLive() {
     /* THE WHOLE BODY WAS NOT IN FRAME (awaitBodyPresence's full-body rule, 2026-10-18): no session opens - nothing was minted
        or billed - and the shopper is told how to stand, exactly as the black screen above is. */
     if (presence === "not-full") {
-      showCamError("לא רואים את כל הגוף בפריים. התרחקו מהמצלמה עד שכל הגוף - מהראש ועד כפות הרגליים - נכנס לתמונה, ונסו שוב. " +
-        "(Your whole body isn't in the frame. Step back until you're fully in view, head to feet, and try again.)");
-      toast("המדידה לא הופעלה - צריך לראות את כל הגוף");
+      showCamError("לא רואים את כל הגוף בפריים. התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים, ונסו שוב.");
       /* A TEST session posts its record now - no session will end to post it, and "it wouldn't let me measure" needs it. */
       if (typeof traceSessionEnd === "function") traceSessionEnd("not-full");
       return;   // finally{} resets busy, the capture button and any self-timer; no billed session opened
@@ -18864,8 +18508,7 @@ async function goLive() {
     if (typeof traceOrient === "function") traceOrient("preload", { ok: !!preload.ok, back: !!preload.hasBack, ms: Date.now() - preloadAt });
     if (!preload.ok) {
       $("scanOverlay").hidden = true;
-      showCamError(byLang("לא ניתן לטעון את תמונת הבגד · Could not load the garment image.", "Could not load the garment image."));
-      toast(byLang("טעינת תמונת הבגד נכשלה", "The garment image failed to load"));
+      showCamError(byLang("לא הצלחנו לטעון את תמונת הפריט. בדקו את החיבור לאינטרנט ונסו שוב.", "We couldn't load the item photo. Check your internet connection and try again."));
       return;   // finally{} resets busy + the capture button; no billed session opened
     }
     if (!preload.hasBack) {
@@ -18878,7 +18521,7 @@ async function goLive() {
          unavailable to a shopper who was never offered one - a new false alarm created
          purely by widening the gate. Only a run that genuinely intended AI Auto has
          lost something worth reporting. */
-      if (wantedAutoView) toast(byLang("תצוגת הגב אינה זמינה - מוצג רק חזית · Back view unavailable - front only", "Back view unavailable - front only"));
+      if (wantedAutoView) toast(byLang("אין תמונת גב לפריט הזה, ולכן נציג את החזית בלבד", "There is no back photo for this item, so we'll show the front only"));
     }
     /* Every asset this run needs is now fetched, decoded and validated - so the prep
        overlay can retire and hand over the finalized card in one step. Guarded: this
@@ -18931,7 +18574,7 @@ async function goLive() {
     if (currentAngle === AUTO_ANGLE && !orientWatcher) {
       console.warn("[PEAR] AI Auto watcher unavailable after retry - proceeding FRONT-ONLY (never a stitched composite)");
       currentAngle = "front";
-      toast(byLang("תצוגת הגב אינה זמינה - מוצג רק חזית · Back view unavailable - front only", "Back view unavailable - front only"));
+      toast(byLang("אין תמונת גב לפריט הזה, ולכן נציג את החזית בלבד", "There is no back photo for this item, so we'll show the front only"));
     }
     console.log(`[VTON Pipeline] Top-level mode this run: ${currentAngle}`,
       currentAngle === AUTO_ANGLE ? "(per-orientation asset switching - watcher armed; FRONT_MODE/BACK_MODE is a live lock, see [VTON Pipeline] Current Active State below)"
@@ -19008,12 +18651,11 @@ async function goLive() {
         stopScanTimer();                // model never became ready - retire the loading UI here
         $("scanOverlay").hidden = true;
         stopLive();
-        showCamError(byLang("החיבור לא הניב תמונה - נסה שוב.", "The connection didn't produce an image - try again."));
+        showCamError(byLang("המדידה לא התחילה הפעם. נסו שוב.", "The fitting didn't start this time. Please try again."));
         setConn("error");
       }, FIRST_FRAME_TIMEOUT_MS);
     }
 
-    toast(byLang("מדידה חיה · סרטון " + Math.round(VIDEO_LENGTH_MS / 1000) + " שניות", "Live fitting · " + Math.round(VIDEO_LENGTH_MS / 1000) + "-second video"));
   } catch (err) {
     if (typeof traceOrient === "function") traceOrient("live-fail", { m: String(err?.message || err).slice(0, 160) });
     stopLive();                        // close any partial session - no idle billing
@@ -19029,10 +18671,12 @@ async function goLive() {
       if (/out of credits|insufficient credits/i.test(why)) {
         const testing = typeof traceEnabled === "function" && traceEnabled();
         showCamError(testing
-          ? byLang("המדידה החיה נכשלה: נגמר הקרדיט בחשבון מנוע הרינדור - יש לטעון קרדיט", "The live try-on failed: the render account is out of credits - top it up")
-          : byLang("המדידה החיה אינה זמינה כרגע - נסו שוב מאוחר יותר · Live try-on is unavailable right now", "Live try-on is unavailable right now - try again later"));
+          ? byLang("המדידה החיה נכשלה: נגמר הקרדיט בחשבון מנוע הרינדור. יש לטעון קרדיט.", "The live try-on failed: the render account is out of credits. Top it up.")
+          : byLang("המדידה החיה אינה זמינה כרגע. נסו שוב מאוחר יותר.", "The live fitting isn't available right now. Please try again later."));
       } else {
-        showCamError(byLang("המדידה החיה נכשלה: ", "The live try-on failed: ") + why);
+        showCamError((err && err.isNoGarment
+          ? byLang("לא הצלחנו לטעון את תמונת הפריט. רעננו את העמוד ונסו שוב.", "We couldn't load the item photo. Refresh the page and try again.")
+          : byLang("לא הצלחנו להתחיל את המדידה. נסו שוב בעוד רגע.", "We couldn't start the fitting. Please try again in a moment.")) + sessionErrorDetail(why));
       }
       setConn("error");
     }
@@ -19217,7 +18861,7 @@ function finalizeVideoClip() {
   if (typeof traceSessionEnd === "function") traceSessionEnd("clip");
   setLiveControls(false);
   $("captureBtn").disabled = !localStream;
-  toast(byLang("הסרטון בן " + Math.round(VIDEO_LENGTH_MS / 1000) + " שניות מוכן", "Your " + Math.round(VIDEO_LENGTH_MS / 1000) + "-second video is ready"));
+  toast(byLang("ההקלטה מוכנה לצפייה ולהורדה", "Your recording is ready to watch and download"));
 }
 
 /* ── Lower-body compositing guard (config.js LOWER_BODY_GUARD_ENABLED) ────────
@@ -20948,18 +20592,18 @@ function hideLiveCountdown() {
   if (el) { el.hidden = true; el.classList.remove("is-final"); }
 }
 
-/* Swap the single capture button between "Go Live" and "Stop" states. */
+/* Swap the single capture button between "start" and "stop". */
 function setLiveControls(live) {
   const btn = $("captureBtn");
   if (!btn) return;
-  const icon  = btn.querySelector(".btn-capture__icon");
   const label = btn.querySelector(".btn-capture__label");
-  const en    = btn.querySelector(".btn-capture__en");
   btn.classList.toggle("is-live", live);
   btn.disabled = false;
-  if (icon)  icon.innerHTML    = live ? '<svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="7" width="10" height="10" rx="2.4" fill="currentColor" stroke="none"/></svg>' : '<svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="6.5" width="12.5" height="11" rx="2.6"/><path d="M15.5 10.4 20.4 7.8v8.4l-4.9-2.6z"/></svg>';
-  if (label) label.textContent = live ? byLang("עצור מדידה חיה", "Stop") : byLang("התחל מדידה חיה", "Go Live");
-  if (en)    en.textContent    = live ? "Stop" : "Go Live";
+  if (label) {
+    const key = live ? "captureBtnStop" : "captureBtnLabel";
+    label.textContent = t(key);
+    label.setAttribute("data-i18n", key);
+  }
   if (!live && typeof paintCaptureForMode === "function") paintCaptureForMode();   // photo mode keeps its own words
 }
 
@@ -21212,148 +20856,6 @@ function stopRecording() {
    The Watch-Again quick-button in the capture controls area scrolls them here.
    ============================================================================= */
 
-/** Inject the Replay Zone CSS exactly once into <head>. */
-function injectReplayStyles() {
-  if ($("pearReplayStyles")) return;
-  const s = document.createElement("style");
-  s.id = "pearReplayStyles";
-  s.textContent = `
-    /* ── PEAR Replay Zone - "Your Try-On" review card (pear-green theme) ── */
-    #pearReplayZone {
-      margin-top: 20px;
-      border-radius: 24px;
-      background: linear-gradient(180deg, rgba(24,24,28,.93), rgba(11,11,13,.95));
-      -webkit-backdrop-filter: blur(22px) saturate(150%);
-      backdrop-filter: blur(22px) saturate(150%);
-      border: 1px solid rgba(var(--accent-rgb, 141, 182, 0),.30);
-      box-shadow:
-        inset 0 1px 0 rgba(255,255,255,.06),
-        inset 0 0 0 1px rgba(var(--accent-rgb, 141, 182, 0),.06),
-        0 26px 64px rgba(0,0,0,.52);
-      padding: 16px 16px 15px;
-      opacity: 0;
-      transform: translateY(14px) scale(.99);
-      transition: opacity .55s cubic-bezier(.16,1,.3,1),
-                  transform .55s cubic-bezier(.16,1,.3,1);
-      display: none;
-    }
-    #pearReplayZone.is-visible { display: block; }
-    #pearReplayZone.is-ready   { opacity: 1; transform: none; }
-
-    .pear-rz-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin: 2px 4px 14px;
-    }
-    /* garment name - now the prominent title (left, in RTL flow) */
-    .pear-rz-title {
-      font-family: var(--font-ui);
-      font-size: 1.06rem;
-      font-weight: 800;
-      letter-spacing: .005em;
-      color: #fff;
-      max-width: 58%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      /* the name's own direction (2026-10-11, the UI audit): in Hebrew a Latin name was cut at its START ("...O shorts") */
-      unicode-bidi: plaintext;
-    }
-    .pear-rz-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-family: var(--font-ui);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      color: #9cca00;
-      background: rgba(var(--accent-rgb, 141, 182, 0),.13);
-      border: 1px solid rgba(var(--accent-rgb, 141, 182, 0),.36);
-      border-radius: 9999px;
-      padding: 5px 12px;
-      white-space: nowrap;
-    }
-    .pear-rz-badge::before {
-      content: '';
-      width: 7px; height: 7px; border-radius: 50%;
-      background: rgb(var(--accent-rgb, 141, 182, 0));
-      box-shadow: 0 0 9px rgba(var(--accent-rgb, 141, 182, 0),.7);
-      animation: pearRzPulse 1.8s ease-in-out infinite;
-    }
-    @keyframes pearRzPulse { 0%,100% { opacity:1; } 50% { opacity:.25; } }
-
-    #pearReplayVideo {
-      width: 100%;
-      max-height: 60vh;
-      border-radius: 16px;
-      display: block;
-      background: #000;
-      object-fit: contain;
-      border: 1px solid rgba(255,255,255,.09);
-      box-shadow: 0 12px 32px rgba(0,0,0,.42);
-    }
-
-    .pear-rz-actions {
-      display: flex;
-      gap: 10px;
-      margin-top: 14px;
-      /* (2026-10-11, the UI audit) the two buttons cannot shrink below their words: under ~360px they overflowed the card
-         and the page scrolled sideways (280/320px phones). They stack there, full width; one row wherever they fit. */
-      flex-wrap: wrap;
-    }
-    .pear-rz-btn {
-      flex: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 13px 16px;
-      border-radius: 9999px;
-      font-family: var(--font-ui);
-      font-size: .92rem;
-      font-weight: 800;
-      cursor: pointer;
-      border: 1px solid transparent;
-      white-space: nowrap;
-      transition: transform .35s cubic-bezier(.16,1,.3,1),
-                  background .35s cubic-bezier(.16,1,.3,1),
-                  box-shadow .35s cubic-bezier(.16,1,.3,1);
-    }
-    .pear-rz-btn:hover  { transform: translateY(-2px); }
-    .pear-rz-btn:active { transform: translateY(0) scale(.97); }
-    .pear-rz-btn__en {
-      font-size: .68rem;
-      font-weight: 700;
-      opacity: .6;
-      letter-spacing: .04em;
-    }
-    .pear-rz-btn--replay {
-      background: rgba(255,255,255,.08);
-      color: #fff;
-      border-color: rgba(255,255,255,.16);
-    }
-    .pear-rz-btn--replay:hover {
-      background: rgba(255,255,255,.16);
-      box-shadow: 0 8px 22px rgba(0,0,0,.3);
-    }
-    .pear-rz-btn--dl {
-      background: rgb(var(--accent-rgb, 141, 182, 0));
-      color: #0a0a0b;
-      box-shadow: 0 12px 36px rgba(var(--accent-rgb, 141, 182, 0),.26);
-    }
-    .pear-rz-btn--dl:hover {
-      background: #9cca00;
-      box-shadow: 0 12px 30px rgba(var(--accent-rgb, 141, 182, 0),.42);
-    }
-    .pear-rz-btn--dl .pear-rz-btn__en { opacity: .55; }
-  `;
-  document.head.appendChild(s);
-}
-
 /**
  * Lazily create (once) the Replay Zone DOM and insert it directly below
  * #cameraCard. Returns the zone element. Buttons are wired at construction.
@@ -21363,23 +20865,14 @@ function ensureReplayZone() {
   if (!zone) {
     zone = document.createElement("div");
     zone.id = "pearReplayZone";
-    zone.setAttribute("aria-label", "Replay zone");
     zone.innerHTML =
-      `<div class="pear-rz-header">` +
-        `<span class="pear-rz-badge">${byLang("Your Try-On · ההקלטה שלך", "Your Try-On")}</span>` +
-        `<span id="pearRzTitle" class="pear-rz-title"></span>` +
-      `</div>` +
+      `<h2 class="section-title" data-i18n="replayTitle">${t("replayTitle")}</h2>` +
+      `<span id="pearRzTitle" class="pear-rz-title"></span>` +
       `<video id="pearReplayVideo" class="pear-rz-video"` +
              ` controls loop playsinline muted preload="metadata"></video>` +
       `<div class="pear-rz-actions">` +
-        `<button id="pearRzReplayBtn" class="pear-rz-btn pear-rz-btn--replay" type="button">` +
-          `<span aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.2 12a6.8 6.8 0 1 0 2-4.8"/><path d="M4.6 4.6v3.9h3.9"/></svg></span>` +
-          byLang(`<span>צפה שוב</span><span class="pear-rz-btn__en">Replay</span>`, `<span>Replay</span>`) +
-        `</button>` +
-        `<button id="pearRzDlBtn" class="pear-rz-btn pear-rz-btn--dl" type="button">` +
-          `<span aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.5v10.5M7.6 10.8 12 15.2l4.4-4.4M5.5 19.5h13"/></svg></span>` +
-          byLang(`<span>הורד</span><span class="pear-rz-btn__en">Download</span>`, `<span>Download</span>`) +
-        `</button>` +
+        `<button id="pearRzReplayBtn" class="btn btn-outline" type="button" data-i18n="replayAgain">${t("replayAgain")}</button>` +
+        `<button id="pearRzDlBtn" class="btn btn-primary" type="button" data-i18n="replayDownload">${t("replayDownload")}</button>` +
       `</div>`;
 
     zone.querySelector("#pearRzReplayBtn").addEventListener("click", () => {
@@ -21475,8 +20968,8 @@ async function downloadRecording() {
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: byLang("PEAR - מדידה וירטואלית", "PEAR - virtual fitting"),
-          text: byLang("הלוק שלי מ-PEAR · PEAR virtual fitting", "My look from PEAR · PEAR virtual fitting"),
+          title: byLang("המדידה שלי ב PEAR", "My PEAR fitting"),
+          text: byLang("המדידה שלי ב PEAR", "My PEAR fitting"),
         });
         return;                                   // saved/shared - done
       }
@@ -21715,66 +21208,17 @@ async function renderCompleteTheLook(item) {
   section.hidden = false;
   const he = item.garmentType === "lower_body" ? "חולצות שמשלימות את המכנסיים" : "מכנסיים שמשלימים את החולצה";
   const en = item.garmentType === "lower_body" ? "Tops that go with these bottoms" : "Bottoms that go with this top";
-  $("clSub").textContent = byLang(he + " · Complete the Look", en);
+  $("clSub").textContent = byLang(he, en);
   $("clTrack").innerHTML = recs.map((r, i) => `
     <article class="cl-card" style="--i:${i}">
       <div class="cl-card__media">${garmentThumb(r)}</div>
       <div class="cl-card__body">
-        <span class="cl-card__cat">${r.type === "pants" ? "Pants" : "Shirt"}${byLang(SUBTYPE_LABEL_HE, SUBTYPE_LABEL_EN)[r.subType] ? " · " + byLang(SUBTYPE_LABEL_HE, SUBTYPE_LABEL_EN)[r.subType] : ""}</span>
+        <span class="cl-card__cat">${[r.type === "pants" ? byLang("מכנסיים", "Bottoms") : byLang("חולצה", "Top"), byLang(SUBTYPE_LABEL_HE, SUBTYPE_LABEL_EN)[r.subType]].filter(Boolean).join(", ")}</span>
         <div class="cl-card__name">${r.name}${r.tried ? ` · <span data-i18n="clTried">${t("clTried")}</span>` : ""}</div>
         ${r.price != null ? `<span class="cl-card__price">$${r.price}</span>` : ""}
       </div>
-      <button class="cl-card__look" data-look="${i}">${byLang("הוסף ללוק · Add to Look", "Add to Look")}</button>
+      <button class="btn btn-outline btn-sm cl-card__look" type="button" data-look="${i}">${byLang("הוספה ללוק", "Add to look")}</button>
     </article>`).join("");
-}
-
-/* Corner badge on a catalog card conveying its two-view completeness at a glance:
-   a filled dot = a real image ships for that view, hollow = rendered from the front.
-   A ✓ pill marks fully-documented (front+back) items; a blocked item (opt-in strict
-   without a back) shows a lock. Purely informational - the actual gate lives in
-   goLive()/liveBlockReason(). */
-function viewBadge(p) {
-  const front = hasFrontView(p), back = hasBackView(p);
-  const blocked = !!itemBlockReason(p);
-  const cls = blocked ? "viewbadge--blocked" : (front && back) ? "viewbadge--complete" : "viewbadge--partial";
-  const title = blocked ? byLang("חסרה תמונת גב · back view required", "Back view required")
-              : (front && back) ? byLang("חזית + גב · front + back ready", "Front + back ready")
-              : byLang("חזית בלבד · front only", "Front only");
-  const dot = (on) => `<i class="viewbadge__dot${on ? " is-on" : ""}"></i>`;
-  const mark = blocked ? '<svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>' : (front && back) ? '<svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12.6l4.3 4.3 8.7-9.4"/></svg>' : "";
-  return `<span class="viewbadge ${cls}" title="${title}" aria-label="${title}">`
-       + `${dot(front)}${dot(back)}${mark ? `<b class="viewbadge__mark">${mark}</b>` : ""}</span>`;
-}
-
-function renderCatalogPanel() {
-  // "Upload Your Own Garment" - the first, prominent tile in the garment selector.
-  // Clicking it opens the native file picker (delegated [data-upload] handler).
-  const uploadCard = `
-    <div class="cat-item cat-item--upload" data-upload role="button" tabindex="0"
-         aria-label="${byLang("העלה בגד משלך · Upload your own garment", "Upload your own garment")}">
-      <div class="cat-item__media cat-upload__media">
-        <span class="cat-upload__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
-               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 16V4"></path><path d="M7 9l5-5 5 5"></path>
-            <path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"></path>
-          </svg>
-        </span>
-      </div>
-      <div class="cat-item__body">
-        <span class="cat-item__name">העלה בגד משלך</span>
-        <span class="cat-item__price cat-upload__en">Upload your own</span>
-      </div>
-    </div>`;
-
-  $("catalogGrid").innerHTML = uploadCard + PEAR_CATALOG.map((p) => `
-    <div class="cat-item${itemBlockReason(p) ? " cat-item--blocked" : ""}" data-pick="${p.id}">
-      <div class="cat-item__media">${garmentThumb(p)}${viewBadge(p)}</div>
-      <div class="cat-item__body">
-        <span class="cat-item__name">${p.name}</span>
-        <span class="cat-item__price">$${p.price}</span>
-      </div>
-    </div>`).join("");
 }
 
 function highlightCatalog(id) {
@@ -21831,9 +21275,9 @@ function onGarmentFileChosen(e) {
  */
 function handleGarmentFile(file) {
   const U = CONFIG.UPLOAD;
-  if (!/^image\//i.test(file.type)) { toast(byLang("קובץ לא נתמך - בחר/י תמונה", "Unsupported file - choose an image")); return; }
+  if (!/^image\//i.test(file.type)) { toast(byLang("אפשר להעלות רק קובצי תמונה", "Only image files can be uploaded")); return; }
   if (file.size > U.MAX_BYTES) {
-    toast(byLang(`התמונה גדולה מדי (מקסימום ${Math.round(U.MAX_BYTES / (1024 * 1024))}MB)`, `The image is too large (max ${Math.round(U.MAX_BYTES / (1024 * 1024))}MB)`));
+    toast(byLang(`התמונה גדולה מדי. אפשר להעלות עד ${Math.round(U.MAX_BYTES / (1024 * 1024))}MB.`, `The image is too large. The limit is ${Math.round(U.MAX_BYTES / (1024 * 1024))}MB.`));
     return;
   }
 
@@ -21842,10 +21286,10 @@ function handleGarmentFile(file) {
     const img = new Image();
     // Same-origin data URL → canvas stays untainted, so getImageData()/toDataURL() work.
     img.onload = () => runDetection(img);
-    img.onerror = () => toast(byLang("טעינת התמונה נכשלה - נסה/י תמונה אחרת", "The image failed to load - try another"));
+    img.onerror = () => toast(byLang("לא הצלחנו לפתוח את התמונה. נסו תמונה אחרת.", "We couldn't open the image. Try another one."));
     img.src = String(reader.result);
   };
-  reader.onerror = () => toast(byLang("קריאת הקובץ נכשלה", "Couldn't read the file"));
+  reader.onerror = () => toast(byLang("לא הצלחנו לפתוח את הקובץ. נסו שוב.", "We couldn't open the file. Please try again."));
   reader.readAsDataURL(file);
 }
 
@@ -21872,7 +21316,6 @@ function runDetection(img) {
 
     if (!boxes.length) {
       showDetectEmpty();
-      toast(byLang("לא זוהו בגדים. נסה/י תמונה ברורה אחרת.", "No garments found. Try another, clearer photo."));
       return;
     }
 
@@ -21886,7 +21329,7 @@ function runDetection(img) {
     } else {
       exitOutfitMode();
       setGdSub(null,
-        byLang(`${boxes.length} ${boxes.length === 1 ? "פריט זוהה" : "פריטים זוהו"} · tap to select`, `${boxes.length} ${boxes.length === 1 ? "item" : "items"} found · tap to select`));
+        byLang(boxes.length === 1 ? "מצאנו פריט אחד" : `מצאנו ${boxes.length} פריטים`, boxes.length === 1 ? "1 item found" : `${boxes.length} items found`));
       renderDetectionBoxes(boxes);
     }
   }, CONFIG.UPLOAD.DETECT_RENDER_DELAY_MS);
@@ -21935,7 +21378,7 @@ function showDetectEmpty() {
  * scale-independent - no recompute on resize needed.
  * @param {Array<{xmin:number,ymin:number,width:number,height:number}>} boxes
  */
-const GARMENT_LABEL_HE = { "Top": "עליון", "Bottom": "תחתון", "Full-body": "מלא" };
+const GARMENT_LABEL_HE = { "Top": "חלק עליון", "Bottom": "חלק תחתון", "Full-body": "בגד מלא" };
 
 function renderDetectionBoxes(boxes) {
   const img = uploadedImg;
@@ -21944,9 +21387,9 @@ function renderDetectionBoxes(boxes) {
     const left = (b.xmin / iw) * 100, top = (b.ymin / ih) * 100;
     const w = (b.width / iw) * 100,   h = (b.height / ih) * 100;
     const en = b.label || "Item", he = GARMENT_LABEL_HE[en] || "פריט";
-    return `<button class="gd-box" type="button" data-box="${i}" aria-label="${byLang("מדוד " + he, "Try on " + en)}" style="--i:${i};` +
+    return `<button class="gd-box" type="button" data-box="${i}" aria-label="${byLang("למדוד: " + he, "Try on: " + en)}" style="--i:${i};` +
       `left:${left.toFixed(3)}%;top:${top.toFixed(3)}%;width:${w.toFixed(3)}%;height:${h.toFixed(3)}%">` +
-      byLang(`<span class="gd-box__label"><b>${he}</b><span>${en}</span></span>`, `<span class="gd-box__label"><b>${en}</b></span>`) +
+      `<span class="gd-box__label"><b>${byLang(he, en)}</b></span>` +
       `<i class="gd-corner gd-corner--tl"></i><i class="gd-corner gd-corner--tr"></i>` +
       `<i class="gd-corner gd-corner--bl"></i><i class="gd-corner gd-corner--br"></i>` +
       `</button>`;
@@ -21959,8 +21402,8 @@ function renderDetectionBoxes(boxes) {
    sides mutates the SAME element's inline bounds so the CSS transition animates the
    move (the uploaded image is never reloaded). */
 const SIDE_LABEL = {
-  top:    { he: "בגד עליון", en: "Top Garment" },
-  bottom: { he: "בגד תחתון", en: "Bottom Garment" },
+  top:    { he: "חלק עליון", en: "Top" },
+  bottom: { he: "חלק תחתון", en: "Bottom" },
 };
 
 function outfitBoundsPct(bounds) {
@@ -21991,9 +21434,9 @@ function renderOutfitBox() {
   const p = outfitBoundsPct(b);
   const { he, en } = SIDE_LABEL[activeSide];
   $("gdBoxes").innerHTML =
-    `<button class="gd-box gd-box--outfit" type="button" data-box="0" aria-label="${byLang("מדוד " + he, "Try on " + en)}" style="--i:0;` +
+    `<button class="gd-box gd-box--outfit" type="button" data-box="0" aria-label="${byLang("למדוד: " + he, "Try on: " + en)}" style="--i:0;` +
     `left:${p.left.toFixed(3)}%;top:${p.top.toFixed(3)}%;width:${p.width.toFixed(3)}%;height:${p.height.toFixed(3)}%">` +
-    byLang(`<span class="gd-box__label"><b>${he}</b><span>${en}</span></span>`, `<span class="gd-box__label"><b>${en}</b></span>`) +
+    `<span class="gd-box__label"><b>${byLang(he, en)}</b></span>` +
     `<i class="gd-corner gd-corner--tl"></i><i class="gd-corner gd-corner--tr"></i>` +
     `<i class="gd-corner gd-corner--bl"></i><i class="gd-corner gd-corner--br"></i>` +
     `</button>`;
@@ -22009,9 +21452,9 @@ function positionOutfitBox() {
   el.style.left = p.left.toFixed(3) + "%";  el.style.top    = p.top.toFixed(3) + "%";
   el.style.width = p.width.toFixed(3) + "%"; el.style.height = p.height.toFixed(3) + "%";
   const { he, en } = SIDE_LABEL[activeSide];
-  el.setAttribute("aria-label", byLang("מדוד " + he, "Try on " + en));
+  el.setAttribute("aria-label", byLang("למדוד: " + he, "Try on: " + en));
   const lbl = el.querySelector(".gd-box__label");
-  if (lbl) lbl.innerHTML = byLang(`<b>${he}</b><span>${en}</span>`, `<b>${en}</b>`);
+  if (lbl) lbl.innerHTML = `<b>${byLang(he, en)}</b>`;
 }
 
 /** Toggle handler - snap the bracket + crop target between the TOP and BOTTOM regions. */
@@ -22071,7 +21514,7 @@ function selectDetectedGarment(index) {
       closeGarmentDetect();
       uploadTarget = "front";
       setActiveItem(customFrontItem);                  // re-render: Back tab is now a REAL view (no AI badge)
-      toast(byLang(`נוספה תמונת גב · back view added - <b>Front + Back</b> מוכן`, `Back view added - <b>Front + Back</b> ready`));
+      toast(byLang("תמונת הגב נוספה", "Back photo added"));
     }, CONFIG.UPLOAD.PICK_ANIM_MS);
     return;
   }
@@ -22080,7 +21523,7 @@ function selectDetectedGarment(index) {
   const item = {
     id: null,
     custom: true,
-    name: gtype === "lower_body" ? byLang("המכנס שלך · Your garment", "Your garment") : byLang("הבגד שלך · Your garment", "Your garment"),
+    name: gtype === "lower_body" ? byLang("המכנסיים שלכם", "Your bottoms") : byLang("הבגד שלכם", "Your garment"),
     price: null,
     type: gtype === "lower_body" ? "pants" : "shirt",  // feeds recommendFor()/thumbnails
     subType: "",                                       // no catalog subType → generic prompt
@@ -22097,7 +21540,7 @@ function selectDetectedGarment(index) {
     setActiveItem(item);                               // fills its slot, paints chip, resets to live
     const cc = $("cameraCard");
     if (cc) cc.scrollIntoView({ behavior: "smooth", block: "center" });
-    toast(byLang(`נבחר בגד מותאם - הוסף/י <b>תמונת גב</b> או שנשלים אותה ב־AI`, `Custom garment selected - add a <b>back photo</b>, or AI will complete it`));
+    toast(byLang("הבגד נבחר. אפשר להתחיל במדידה.", "Garment selected. You can start the fitting."));
   }, CONFIG.UPLOAD.PICK_ANIM_MS);
 }
 
@@ -22618,41 +22061,22 @@ function loadImage(src) {
   });
 }
 
+/* The connection state on the stage, for styling and for support. The badge that spelled it out ("● Connected") had
+   been hidden for months; a reconnect is told by the toast in the connection listener. */
 function setConn(state) {
-  const b = $("engineBadge");
-  if (!b) return;
-  b.classList.remove("live", "mock");
-  b.style.color = "";
-  if (state === "connected" || state === "generating") {
-    b.classList.add("live");
-    b.textContent = byLang("● מחובר ל-API חי", "● Connected");
-  } else if (state === "connecting") {
-    b.style.color = "#d08a17";
-    b.textContent = byLang("● מתחבר…", "● Connecting…");
-  } else if (state === "reconnecting") {
-    /* A REAL SDK state (StreamSession.scheduleReconnect(), stream-session.js), not a
-       hypothetical one: the SDK retries a dropped mid-session connection internally
-       (p-retry, 5 attempts, 1s/2s/4s/8s/10s backoff) BEFORE ever surfacing a failure to
-       this file. Distinguished from the initial "connecting" text so the shopper sees
-       "recovering" rather than "starting a new session" - the live overlay and video
-       element are untouched throughout, only this badge and the one-time toast below
-       change. */
-    b.style.color = "#d08a17";
-    b.textContent = byLang("● מתחבר מחדש…", "● Reconnecting…");
-  } else if (state === "error" || state === "disconnected") {
-    b.classList.add("mock");
-    b.textContent = byLang("● לא מחובר", "● Not connected");
-  } else {
-    b.textContent = "●";
-  }
+  const cardEl = $("cameraCard");
+  if (cardEl) cardEl.dataset.conn = state || "";
 }
 
 let toastTimer;
+/* The room's one notification. lux-interactions.js (the cart) shows its messages through it too. */
+window.pearToast = (msg) => toast(escHtml(msg));
 /**
  * Show a transient toast message (auto-dismissed after TOAST_DURATION_MS).
  * @param {string} html Inner HTML for the toast (simple markup like <b> allowed).
  */
-function toast(html) {
+function toast(html, opts) {
+  if (opts && opts.silent) { console.log("[PEAR]", html); return; }
   const t = $("toast");
   t.innerHTML = html; t.classList.add("show");
   clearTimeout(toastTimer);
@@ -22806,18 +22230,8 @@ function saveFitToGallery(imageSrc, garmentName, size, itemId) {
   while (arr.length > GALLERY_MAX) { const old = arr.shift(); dropClip(old.ts); }
   writeGallery(arr);
   renderGallery(arr);
-  toast(byLang("הלוק נשמר בגלריית המדידות", "Look saved to your fitting gallery"));
+  
   return ts;
-}
-
-/* Capture the poster + save the current live look. Wrapped by callers in
-   try/catch so a capture failure can never delay billing teardown. The matching
-   5s clip is attached later by finalizeRecording → attachClipToLastFit. */
-function addFitFromLive() {
-  const img = captureLiveFrame();
-  if (!img) return;
-  const size = activeTryOnSize || currentUserSize || "-";
-  lastFitTs = saveFitToGallery(img, currentLookName(), size);
 }
 
 /* Reuse the Replay Zone's recorded Blob as the gallery's Live Photo. We mint a
@@ -22853,7 +22267,7 @@ function renderGallery(arr) {
       (it.ts === activeClipTs ? " is-playing" : "") + (compareSel.has(it.ts) ? " is-selected" : "");
     return `<button class="${cls}" type="button" data-idx="${idx}" data-ts="${it.ts}"${clip ? ` data-video-src="${clip}"` : ""} style="--gi:${i}">
        <span class="live-gallery-item__media">${media}</span>
-       <span class="lgi-select" role="checkbox" aria-checked="${compareSel.has(it.ts)}" title="${byLang("בחר להשוואה", "Select to compare")}"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12.6l4.3 4.3 8.7-9.4"/></svg></span>
+       <span class="lgi-select" role="checkbox" aria-checked="${compareSel.has(it.ts)}" title="${byLang("בחירה להשוואה", "Select to compare")}"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 12.6l4.3 4.3 8.7-9.4"/></svg></span>
        <span class="live-gallery-item__badge">
          <span class="live-gallery-item__name">${escHtml(it.name)}</span>
          <span class="live-gallery-item__size">${escHtml(it.size)}</span>
@@ -22875,7 +22289,7 @@ function markActiveTile() {
 /* Compare selection (max two). Updates tile state + the floating Compare pill. */
 function toggleCompareSelect(ts) {
   if (compareSel.has(ts)) compareSel.delete(ts);
-  else if (compareSel.size >= 2) { toast(byLang("ניתן להשוות שתי מדידות בלבד", "You can compare two fittings at most")); return; }
+  else if (compareSel.size >= 2) { toast(byLang("אפשר להשוות שתי מדידות בכל פעם", "You can compare two fittings at a time")); return; }
   else compareSel.add(ts);
   syncCompareUI();
   // Open the split-screen comparison the instant a 2nd look is picked - no extra
@@ -23020,7 +22434,7 @@ function clearGallery() {
   const bar = $("compareBar"); if (bar) bar.hidden = true;
   try { localStorage.removeItem(GALLERY_KEY); } catch (_) {}
   renderGallery([]);
-  toast(byLang("גלריית המדידות נוקתה", "Fitting gallery cleared"));
+  toast(byLang("המדידות הקודמות נמחקו", "Previous fittings cleared"));
 }
 
 /* Leave the clip-replay view: pause + detach the history clip from #aiVideo and
@@ -23041,7 +22455,7 @@ function exitClipReplay() {
    and loop it. Refuses to hijack a paid live session. Poster-only items (no clip
    after reload) fall back to the lightbox image. */
 function playClipInMainPlayer(url, idx, ts) {
-  if (isLive()) { toast(byLang("עצור מדידה חיה כדי לצפות בהיסטוריה", "Stop the live fitting to view your history")); return; }
+  if (isLive()) { toast(byLang("עצרו את המדידה כדי לצפות במדידות קודמות", "Stop the fitting to watch a previous one")); return; }
   const ai = $("aiVideo");
   if (!ai || !url) { if (idx != null) openFitLightbox(idx); return; }
 
@@ -23072,7 +22486,7 @@ function playClipInMainPlayer(url, idx, ts) {
 
   const cc = $("cameraCard");
   if (cc) cc.scrollIntoView({ behavior: "smooth", block: "center" });
-  toast(byLang("▶ מציג מדידה קודמת", "▶ Showing a previous fitting"));
+  toast(byLang("מדידה קודמת", "Previous fitting"));
 }
 
 /* The fit currently open in the large modal (so the delegated action buttons
@@ -23091,7 +22505,7 @@ function closeFitLightbox() {
 
 /* Tap a history card → the large interactive modal (Image 1 layout): the saved
    high-quality snapshot/clip, garment name, size badge, and the action row:
-     • צפה שוב · Replay      - loop the saved clip for FREE (zero tokens)
+     • צפייה חוזרת · Replay  - loop the saved clip for FREE (zero tokens)
      • מדוד שוב · Try again live - restore the garment + open a fresh 5s session
      • הורד · Download       - save the recorded clip (only when one exists) */
 function openFitLightbox(idx) {
@@ -23106,19 +22520,16 @@ function openFitLightbox(idx) {
     lb.innerHTML =
       `<div class="pear-lightbox__backdrop" data-lb-close></div>` +
       `<figure class="pear-lightbox__fig">` +
-        `<button class="pear-lightbox__close" type="button" aria-label="${byLang("סגור", "Close")}" data-lb-close>×</button>` +
+        `<button class="icon-btn pear-lightbox__close" type="button" aria-label="${byLang("סגירה", "Close")}" data-lb-close><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg></button>` +
         `<div class="pear-lightbox__stage"></div>` +
         `<figcaption class="pear-lightbox__cap">` +
           `<span class="pear-lightbox__name"></span>` +
           `<span class="pear-lightbox__size"></span>` +
         `</figcaption>` +
         `<div class="pear-lightbox__actions">` +
-          `<button class="plb-btn plb-btn--replay" type="button" data-lb-replay hidden>` +
-            `<span class="plb-btn__icon" aria-hidden="true"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.2 12a6.8 6.8 0 1 0 2-4.8"/><path d="M4.6 4.6v3.9h3.9"/></svg></span>${byLang('<span>צפה שוב</span><span class="plb-btn__en">Replay</span>', "<span>Replay</span>")}</button>` +
-          `<button class="plb-btn plb-btn--live" type="button" data-lb-live>` +
-            `<span class="plb-btn__icon" aria-hidden="true">▶</span>${byLang('<span>מדוד שוב</span><span class="plb-btn__en">Try again live</span>', "<span>Try again live</span>")}</button>` +
-          `<a class="plb-btn plb-btn--dl" data-lb-dl hidden download>` +
-            `<span class="plb-btn__icon" aria-hidden="true">⤓</span>${byLang('<span>הורד</span><span class="plb-btn__en">Download</span>', "<span>Download</span>")}</a>` +
+          `<button class="btn btn-outline" type="button" data-lb-replay hidden data-i18n="replayAgain">${t("replayAgain")}</button>` +
+          `<a class="btn btn-outline" data-lb-dl hidden download data-i18n="replayDownload">${t("replayDownload")}</a>` +
+          `<button class="btn btn-primary" type="button" data-lb-live data-i18n="pipRetakeLabel">${t("pipRetakeLabel")}</button>` +
         `</div>` +
       `</figure>`;
     document.body.appendChild(lb);
@@ -23163,12 +22574,12 @@ function openFitLightbox(idx) {
    still in the catalog) and open a fresh, optimized 5-second live session. */
 function replayFitLive(it) {
   if (isDemoLocked()) { toast(t("demoAlreadyUsed")); return; }
-  if (isLive()) { toast(byLang("עצור מדידה חיה כדי להתחיל מחדש", "Stop the live fitting to start over")); return; }
+  if (isLive()) { toast(byLang("עצרו את המדידה כדי להתחיל מחדש", "Stop the fitting to start over")); return; }
   if (it && it.itemId != null) {
     const p = PEAR_CATALOG.find((x) => x.id === it.itemId);
     if (p) setActiveItem(toItem(p));               // sets active garment + resets to live standby
   }
-  if (!activeItem) { toast(byLang("בחר בגד מהקטלוג כדי למדוד שוב", "Choose a garment from the catalog to try on again")); return; }
+  if (!activeItem) { toast(byLang("בחרו פריט כדי למדוד שוב", "Choose an item to try on again")); return; }
   const cc = $("cameraCard");
   if (cc) cc.scrollIntoView({ behavior: "smooth", block: "center" });
   goLive();                                         // fresh 5s WebRTC try-on (billing starts here)
@@ -23187,6 +22598,88 @@ function onRetake() {
   }
   const cc = $("cameraCard");
   if (cc) cc.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+/* ── THE SAME PLACE AFTER A REFRESH (2026-12-23) ───────────────────────────────
+   A refresh used to start over: the code that had just been emailed was forgotten, typed measurements were gone
+   and the size being tried on went back to the recommended one. The place is written as the page goes away and
+   read only when it comes back through a refresh - this page's own, or the store's, after which the widget
+   re-opens the room with ?pear_resume=1.
+   sessionStorage only: this tab, this item, half an hour. The emailed code itself is never written, consent is
+   never assumed (hasTermsConsent() still decides), and the demo's one-measurement locks are read before this. */
+const PLACE_KEY = "pear_place", PLACE_TTL_MS = 30 * 60 * 1000;
+const PLACE_FIELDS = ["userName", "userEmail", "height", "weight", "chest", "waist", "legs"];
+
+function placeItem() {
+  const q = new URLSearchParams(location.search);
+  return q.get("garment_name") || q.get("name") || q.get("id") || "";
+}
+function readPlace() {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0];
+    if (!(nav && nav.type === "reload") && new URLSearchParams(location.search).get("pear_resume") !== "1") return null;
+    const p = JSON.parse(sessionStorage.getItem(PLACE_KEY) || "null");
+    return p && p.item === placeItem() && Date.now() - p.at < PLACE_TTL_MS ? p : null;
+  } catch { return null; }
+}
+let resumedPlace = readPlace();
+let placeForgotten = false;   // logged out: the reload that follows starts from the beginning
+
+function savePlace() {
+  if (placeForgotten) return;
+  if (resumedPlace && !resumedPlace.applied) return;   // refreshed again before it was put back - keep it
+  try {
+    const active = (id) => !!$(id)?.classList.contains("active");
+    const shown  = (id) => !!$(id) && !$(id).hidden;
+    const screen = active("screen-fitting") ? "room"
+      : !active("screen-calculator") ? ""
+      : PEAR_OTP_PENDING ? "otp" : shown("sizeForm") ? "size" : shown("identityForm") ? "identity" : "";
+    if (!screen) { sessionStorage.removeItem(PLACE_KEY); return; }
+    const fields = {};
+    for (const id of PLACE_FIELDS) if ($(id)?.value) fields[id] = $(id).value;
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify({
+      item: placeItem(), at: Date.now(), screen, fields, gender: currentUserGender || null,
+      size: screen === "room" ? activeTryOnSize : null, mode: fitMode,
+      otp: screen === "otp" ? { ...PEAR_OTP_PENDING, endsAt: otpEndsAt } : null,
+    }));
+  } catch { /* storage refused - a refresh starts over, as before */ }
+}
+addEventListener("pagehide", savePlace);
+document.addEventListener("visibilitychange", () => { if (document.hidden) savePlace(); });
+
+/* Each step puts its own part back, once, when the normal flow has reached it. */
+function fillFromPlace(ids) {
+  for (const id of ids) { const v = resumedPlace.fields[id]; if (v && $(id)) $(id).value = v; }
+}
+function resumeIdentity() {
+  if (!resumedPlace || resumedPlace.applied) return;
+  resumedPlace.applied = true;
+  fillFromPlace(["userName", "userEmail"]);
+  const otp = resumedPlace.screen === "otp" && resumedPlace.otp;
+  if (!otp || !otp.email || !otp.deviceId) return;
+  PEAR_OTP_PENDING = { deviceId: otp.deviceId, name: otp.name, email: otp.email };
+  setupOtpScreen();
+  showOtpScreen(otp.email, Math.max(0, Math.round((otp.endsAt - Date.now()) / 1000)));
+}
+function resumeSizeForm() {
+  if (!resumedPlace || resumedPlace.applied) return;
+  fillFromPlace(["height", "weight", "chest", "waist", "legs"]);
+  if ((resumedPlace.gender === "men" || resumedPlace.gender === "women") && currentUserGender !== resumedPlace.gender) setGender(resumedPlace.gender);
+  if (resumedPlace.screen !== "room") resumedPlace.applied = true;
+}
+function resumeRoom() {
+  if (!resumedPlace || resumedPlace.applied || resumedPlace.screen !== "room") return;
+  calculateSize().then(() => {
+    if (currentUserSize && hasTermsConsent()) goToFitting({ instant: true });
+    else resumedPlace.applied = true;
+  });
+}
+/* The size that was on the shopper, if this item still has it. enterRoom() asks once. */
+function resumedSize() {
+  if (!resumedPlace || resumedPlace.applied) return null;
+  resumedPlace.applied = true;
+  if (resumedPlace.mode === "photo") setFitMode("photo");
+  return resumedPlace.size && activeSizeLadder().includes(resumedPlace.size) ? resumedPlace.size : null;
 }
 
 function init() {
@@ -23229,7 +22722,6 @@ function init() {
     return;
   }
 
-  injectReplayStyles();
   updateProgress();
 
   const handoff = parseHandoff();
@@ -23309,11 +22801,14 @@ function init() {
   // restores the real routing: unknown/new device → identity gate; known
   // device, stale/missing profile → size form; known device, fresh profile →
   // straight to the camera with #screen-calculator never revealed at all.
+  watchEditorialVideo();
   if (DEMO_MODE) {
     showSizeForm();
     // The marketing site's demo has no store cart: no "Add to Cart" there (owner, 2026-10-23).
     const addToCart = $("addToCartBtn");
     if (addToCart) addToCart.style.display = "none";
+    const cartRow = document.querySelector(".add-cart-row");
+    if (cartRow) cartRow.hidden = true;   // the start button takes the whole row
   } else if (DEMO_GATE && isDemoGateLocked()) {
     showDemoGateLockedMessage();
   } else {
@@ -23402,8 +22897,8 @@ function init() {
   // operation per spec - it always scrolls the viewport visually left/right
   // regardless of the page's RTL direction, so no RTL sign-flipping is needed:
   // the left button simply scrolls left, the right button scrolls right.
-  // ~2 cards per click (.cl-card flex-basis 182px + .cl-track gap 16px).
-  const CL_SCROLL_PX = (182 + 16) * 2;
+  // ~2 cards per click (.cl-card flex-basis 168px + .cl-track gap 12px).
+  const CL_SCROLL_PX = (168 + 12) * 2;
   $("clArrowPrev")?.addEventListener("click", () => {
     $("clTrack")?.scrollBy({ left: -CL_SCROLL_PX, behavior: "smooth" });
   });
@@ -23515,71 +23010,3 @@ function init() {
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();
-
-/* ════════════════════════════════════════════════════════════════════════
-   UI ONLY - subtle 3D parallax tilt on the Screen-1 size card.
-   Purely decorative; does not touch the try-on flow, tokens, or live window.
-   Tracks the pointer across #screen-calculator .container and maps it to a
-   gentle rotateX/rotateY, resetting smoothly on leave / touchend. Disabled
-   for touch-primary devices and when the user prefers reduced motion.
-   ════════════════════════════════════════════════════════════════════════ */
-(function initCardTilt() {
-  const start = () => {
-    const card = document.querySelector("#screen-calculator .container");
-    if (!card) return;
-
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const coarse = window.matchMedia("(hover: none), (pointer: coarse)").matches;
-    if (reduce || coarse) return;
-
-    const MAX = 6; // degrees of tilt at the card edges
-    let raf = 0;                // pending frame handle; 0 means nothing scheduled
-    let lastX = 0, lastY = 0;   // newest pointer position, consumed by the frame
-
-    /* rAF COALESCING. A mouse reports far more often than the display refreshes
-       (125Hz-1000Hz polling vs a 60/120Hz screen), and the card sits on top of a
-       backdrop-filtered glass surface, so every extra paint is expensive. This
-       used to cancel and re-schedule - allocating a fresh closure - on EVERY
-       pointermove, so the work scaled with the pointer's report rate rather than
-       the frame rate. Now a move only stores two numbers, and schedules a frame
-       solely when none is already pending; the frame then reads whichever
-       position was latest. The tilt still tracks the cursor exactly (the newest
-       sample always wins) and the maths below is unchanged - we simply stopped
-       doing it for samples the browser was going to discard anyway. */
-    const paint = () => {
-      raf = 0;
-      const r = card.getBoundingClientRect();
-      const fx = (lastX - r.left) / r.width;   // 0 … 1
-      const fy = (lastY - r.top) / r.height;   // 0 … 1
-      const px = fx - 0.5;                      // -0.5 … 0.5
-      const py = fy - 0.5;
-      const rotX = (-py * MAX).toFixed(2);
-      const rotY = (px * MAX).toFixed(2);
-      card.classList.add("is-tilting");
-      // 3D parallax tilt
-      card.style.transform =
-        `perspective(1200px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-2px)`;
-      // environment mapping: move the specular highlight to the cursor
-      card.style.setProperty("--mx", (fx * 100).toFixed(1) + "%");
-      card.style.setProperty("--my", (fy * 100).toFixed(1) + "%");
-    };
-
-    const reset = () => {
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      card.classList.remove("is-tilting");
-      card.style.transform = "";
-    };
-
-    card.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch") return;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      if (!raf) raf = requestAnimationFrame(paint);
-    });
-    card.addEventListener("pointerleave", reset);
-    card.addEventListener("touchend", reset, { passive: true });
-  };
-
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
-})();

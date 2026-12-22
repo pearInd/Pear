@@ -105,7 +105,7 @@ console.log("\n── §2 WIRING: the PEAR_ADD_TO_CART handler prefers the size-
 
 console.log("\n── §3 SUCCESS MESSAGE: the in-modal toast names the size that was added ──");
 {
-  const land = extract(LUX, "function landWithGarment(garment) {", "function initMagnetic()");
+  const land = extract(LUX, "function landWithGarment(garment) {", "// Feedback Sync");
   check("the iframe-embedded success toast includes the garment's size when known",
     /garment\.size/.test(land) && /springToast\(/.test(land), land);
 }

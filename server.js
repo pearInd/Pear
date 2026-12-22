@@ -3487,7 +3487,7 @@ app.get(["/fitting-room", "/fitting-room/", "/fitting-room/index.html"], (req, r
    self-contained - it runs with only app/express/path/fs/crypto/__dirname/process in
    scope (CLAUDE.md §2.6). */
 const PUBLIC_DIRS  = ["fitting-room", "widget"];   // lockstep: scripts/build.mjs
-const PUBLIC_FILES = ["pear-logo.png", "Commercial_video_for_a_tech_fa.mp4"];
+const PUBLIC_FILES = ["pear-logo.png", "favicon.ico"];
 const STATIC_OPTS  = { extensions: ["html"], index: false };
 
 /* CODE_FILE is what the build rewrites. With dist/ live those come ONLY from dist/ - a

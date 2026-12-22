@@ -93,17 +93,17 @@ check("image switches to object-fit: contain (both panels visible)",
 check("object-position overridden from the default `center top`",
   /\.active-garment\.is-composite[^{]*img \{[^}]*object-position:\s*center/.test(CSS));
 check("background is a flat light color (design token), not a translucent overlay",
-  /\.active-garment\.is-composite \.active-garment__media \{[^}]*background:\s*var\(--bg\)/.test(CSS));
+  /\.active-garment\.is-composite \.active-garment__media \{[^}]*background:\s*var\(--sunken\)/.test(CSS));
 check("default (non-composite) thumbnails still use cover",
   /\.active-garment__media img[^{]*\{[^}]*object-fit:\s*cover/.test(CSS.replace(/\.active-garment\.is-composite[\s\S]*?\}/g, "")));
 check("a narrow-screen size is defined", /max-width:\s*380px/.test(CSS) && /is-composite/.test(rule));
 
 console.log("\n── CSS contract for the \"generating back view\" pending indicator ──");
-const pendingRule = CSS.slice(CSS.indexOf(".active-garment.is-pending"), CSS.indexOf("/* Full-look duo chip */"));
+const pendingRule = (CSS.match(/^\.active-garment\.is-pending[^\n]*$/gm) || []).join("\n");
 check("is-pending rule block exists", pendingRule.length > 0 && pendingRule.startsWith(".active-garment.is-pending"));
 check("draws a spinner (rotate keyframe) rather than static-only styling",
-  /@keyframes\s+\S+\s*\{[^}]*rotate\(360deg\)/.test(pendingRule), pendingRule.slice(0, 100));
-check("respects prefers-reduced-motion", /@media \(prefers-reduced-motion:\s*reduce\)/.test(pendingRule));
+  /::after \{[^}]*animation: spin /.test(pendingRule) && /@keyframes\s+spin\s*\{[^}]*rotate\(360deg\)/.test(CSS), pendingRule.slice(0, 100));
+check("respects prefers-reduced-motion", /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*\.active-garment\.is-pending \.active-garment__media::after \{ animation-duration/.test(CSS));
 
 console.log(fails ? `\n${fails} FAILING` : "\nall green");
 process.exit(fails ? 1 : 0);

@@ -194,8 +194,8 @@ console.log("\n── §5 THE CONTRACT - markup, CSS, wiring ──");
   check("centred: the wrapper is a centring flex row",
     /display: flex; justify-content: center; align-items: center;/.test(rule(".gender-switch-wrapper")));
   const trackRule = rule(".gender-toggle.liquid-glass-track");
-  check("the track is frosted glass with a specular rim, and pans vertically for page scroll",
-    /backdrop-filter: blur\(20px\) saturate\(190%\)/.test(trackRule) && /border: 1px solid rgba\(255, 255, 255/.test(trackRule) && /touch-action: pan-y/.test(trackRule));
+  check("the track is flat (no blur behind it since 2026-12-23), and pans vertically for page scroll",
+    trackRule.length > 0 && !/backdrop-filter/.test(trackRule) && /touch-action: pan-y/.test(trackRule));
   const pillRule = rule(".liquid-glass-pill");
   check("the release snap plays on --spring, which is the tactile overshoot curve",
     /transition: transform \.55s var\(--spring\)/.test(pillRule) && /--spring: cubic-bezier\(\.34, 1\.56, \.64, 1\)/.test(CSS));

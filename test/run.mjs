@@ -460,6 +460,7 @@ const SUITES = [
   ["composite", "composite.test.mjs"],
   ["widget-dom", "widget-dom.test.mjs"],
   ["color-alternatives", "color-alternatives.test.mjs"],
+  ["resume-place", "resume-place.test.mjs"],
   ["widget-combined", "widget-combined.test.mjs"],
   ["scanner-extraction", "scanner-extraction.test.mjs"],
   ["thumbnail", "thumbnail.test.mjs"],

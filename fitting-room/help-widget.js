@@ -1,24 +1,11 @@
 /* ============================================================================
-   PEAR - Floating Help Widget
+   PEAR - the "?" in the header: short guidance for the step on screen.
    ----------------------------------------------------------------------------
-   A fixed, bottom-corner "?" button with a popover of step-by-step guidance for
-   whichever step is currently on screen: the email/identity gate, the profile
-   & body-measurements form, or the live try-on room. Additive only - it reads
-   the SAME DOM state app.js itself uses to switch screens (.screen.active, and
-   #sizeForm's [hidden]) and never writes back to app state or imports app.js.
-
-   Language: the only external signal this reads is document.documentElement.
-   lang/dir, which i18n.js keeps in sync on every language change (geo-IP boot
-   + the EN/עב toggle) - so this file never imports i18n.js and still tracks it
-   live via a MutationObserver.
-
-   Position: `inset-inline-start` puts the button at the reading-start edge -
-   the LEFT in LTR (English), the RIGHT in RTL (Hebrew) - which is this file's
-   own request (bottom-left EN / bottom-right HE) expressed as ONE logical
-   offset instead of a [dir="rtl"] override, matching the inset-inline-*
-   convention already used elsewhere in style.css. It also keeps the button
-   clear of the lang toggle (top-left) and the profile button (top-right) in
-   either language.
+   Three steps know how to explain themselves: the name/email form, the
+   measurements form and the fitting room. Additive only - it reads the SAME DOM
+   state app.js uses to switch screens (.screen.active, #sizeForm's [hidden]) and
+   never writes back to it or imports app.js. The language is read off
+   <html lang>, which i18n.js keeps in sync; a MutationObserver follows both.
    ============================================================================ */
 "use strict";
 
@@ -29,41 +16,41 @@
    widget must keep working even if i18n.js's dictionary changes shape. */
 const COPY = {
   helpAria:  { he: "עזרה",  en: "Help" },
-  closeAria: { he: "סגור",  en: "Close" },
+  closeAria: { he: "סגירה", en: "Close" },
   steps: {
     email: {
       title: { he: "כניסה עם אימייל", en: "Signing in with email" },
       items: [
-        { he: "הזן/י שם מלא וכתובת אימייל כדי להתחיל מדידה חדשה או לשחזר מדידה קודמת.",
-          en: "Enter your full name and email to start a new fitting or restore a previous one." },
-        { he: "בפעם הראשונה נשלח קוד בן 6 ספרות לאימייל שלך - הזן/י אותו לאימות הזהות.",
-          en: "First time here? We'll text a 6-digit code to your email - enter it to verify it's you." },
-        { he: "בפעם הבאה, מאותו מכשיר, תדולג/י ישירות למדידה בלי להזין שוב פרטים.",
-          en: "On your next visit, from the same device, you'll skip straight to your measurements." },
+        { he: "הזינו שם מלא וכתובת אימייל כדי להתחיל.",
+          en: "Enter your full name and email to get started." },
+        { he: "בפעם הראשונה נשלח לאימייל קוד בן 6 ספרות. הזינו אותו כדי לאמת את הכתובת.",
+          en: "The first time, we'll email you a 6-digit code. Enter it to verify your address." },
+        { he: "בביקור הבא מאותו מכשיר לא תצטרכו להזין את הפרטים שוב.",
+          en: "Next time, on the same device, you won't need to enter your details again." },
       ],
     },
     profile: {
-      title: { he: "גובה, משקל והמידות שלך", en: "Height, weight & your measurements" },
+      title: { he: "גובה, משקל ומידות", en: "Height, weight and measurements" },
       items: [
-        { he: "גובה ומשקל הם שדות חובה - מהם מחושבת המידה המומלצת עבורך.",
-          en: "Height and weight are required - they're what the recommended size is calculated from." },
-        { he: "אפשר לדייק עוד יותר עם היקף חזה, מותניים ואורך רגליים בתיבת \"כוונון עדין\" (אופציונלי).",
-          en: "For an even more precise fit, add chest, waist and leg length under \"Fine-tune\" (optional)." },
-        { he: "המידה המומלצת מופיעה אוטומטית - לחצ/י על הכפתור כדי להמשיך לחדר המדידה הוירטואלי.",
-          en: "Your recommended size appears automatically - press the button to continue to the virtual fitting room." },
+        { he: "לפי הגובה והמשקל נמליץ על המידה שתתאים לכם.",
+          en: "Your height and weight are what we base the size on." },
+        { he: "להתאמה מדויקת יותר, הוסיפו תחת \"מידות נוספות\" היקף חזה, היקף מותניים ואורך רגליים.",
+          en: "For a closer match, add chest, waist and leg length under \"More measurements\"." },
+        { he: "המידה המומלצת מופיעה מיד. משם ממשיכים לחדר המדידה.",
+          en: "Your recommended size appears right away. From there, continue to the fitting room." },
       ],
     },
     liveTryOn: {
-      title: { he: "מדידה חיה", en: "Live try-on" },
+      title: { he: "המדידה", en: "The fitting" },
       items: [
-        { he: "התמקמ/י במרכז הפריים במרחק שמאפשר לראות את כל הגוף, ובתאורה טובה.",
-          en: "Center yourself in frame at a distance where your full body is visible, in good lighting." },
-        { he: "עמד/י ללא תנועה לרגע כדי שהבגד יתאים את עצמו אלייך.",
-          en: "Hold still for a moment so the garment can lock onto you." },
-        { he: "כדי לראות את הגב, הסתובב/י לאט ובתנועה חלקה - תנועות פתאומיות עלולות לבלבל את המדידה.",
-          en: "To see the back, turn slowly and smoothly - quick movements can confuse the fitting." },
-        { he: "השתמש/י ברצועת הצבעים/הזוויות כדי להחליף בגד או לעבור בין זוויות צילום.",
-          en: "Use the color swatches and angle rail to switch garments or camera angles." },
+        { he: "הניחו את המכשיר במקום יציב והתרחקו עד שכל הגוף בפריים. עדיף שהאור יהיה מולכם.",
+          en: "Set the device down somewhere steady and step back until your whole body is in frame, facing the light." },
+        { he: "לחצו על התחלת מדידה. אם צריך זמן להתמקם, הפעילו את הטיימר שבפינת המצלמה.",
+          en: "Tap Start fitting. If you need time to get in place, use the timer in the camera corner." },
+        { he: "הסתובבו כדי לראות את הפריט גם מאחור.",
+          en: "Turn around to see the item from behind." },
+        { he: "אפשר להחליף מידה בכל רגע ולראות איך היא יושבת.",
+          en: "Switch sizes at any point to see how each one fits." },
       ],
     },
   },
@@ -98,14 +85,14 @@ function build() {
 
   btnEl = document.createElement("button");
   btnEl.type = "button";
-  btnEl.className = "pear-help-widget__btn";
+  btnEl.className = "icon-btn pear-help-widget__btn";
   btnEl.id = "pearHelpBtn";
   btnEl.setAttribute("aria-haspopup", "dialog");
   btnEl.setAttribute("aria-expanded", "false");
-  btnEl.textContent = "?";
+  btnEl.innerHTML = "<span>?</span>";
 
   popoverEl = document.createElement("div");
-  popoverEl.className = "pear-help-widget__popover";
+  popoverEl.className = "popover popover--start pear-help-widget__popover";
   popoverEl.id = "pearHelpPopover";
   popoverEl.setAttribute("role", "dialog");
   popoverEl.setAttribute("aria-labelledby", "pearHelpTitle");
@@ -114,15 +101,15 @@ function build() {
   const header = document.createElement("div");
   header.className = "pear-help-widget__header";
 
-  titleEl = document.createElement("h3");
+  titleEl = document.createElement("h2");
   titleEl.className = "pear-help-widget__title";
   titleEl.id = "pearHelpTitle";
 
   const closeBtn = document.createElement("button");
   closeBtn.type = "button";
-  closeBtn.className = "pear-help-widget__close";
+  closeBtn.className = "icon-btn pear-help-widget__close";
   closeBtn.id = "pearHelpClose";
-  closeBtn.innerHTML = "&times;";
+  closeBtn.innerHTML = '<svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 
   header.append(titleEl, closeBtn);
 
@@ -130,8 +117,10 @@ function build() {
   listEl.className = "pear-help-widget__steps";
 
   popoverEl.append(header, listEl);
-  rootEl.append(btnEl, popoverEl);
-  document.body.appendChild(rootEl);
+  rootEl.append(btnEl);
+  const appHeader = document.getElementById("appHeader");
+  appHeader.querySelector(".app-header__side").append(rootEl);
+  appHeader.append(popoverEl);
 
   btnEl.addEventListener("click", (e) => { e.stopPropagation(); toggle(); });
   closeBtn.addEventListener("click", (e) => { e.stopPropagation(); close(); });

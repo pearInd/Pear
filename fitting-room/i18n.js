@@ -72,50 +72,41 @@ const SANITIZED_KEY = "i18n_v2_sanitized";
    DOM nodes outside these data-i18n spans - they are intentionally left as
    embedded HTML and never touched here. */
 const I18N = {
-  docTitle:                 { he: "PEAR - חדר הלבשה וירטואלי", en: "PEAR - Virtual Fitting Room" },
+  docTitle:                 { he: "PEAR | חדר מדידה וירטואלי", en: "PEAR | Virtual fitting room" },
 
-  calcHeadline:              { he: "המידה שלך,<br>בדיוק מושלם", en: "Your size,<br>perfectly matched" },
-  calcLead:                  { he: "חדר הלבשה וירטואלי בזמן אמת - הלוק נמדד על הגוף שלך, מתוך נתונים ולא ניחושים.", en: "A real-time virtual fitting room - your look is measured on your own body, from real data, not guesswork." },
-  calcListAlgo:              { he: "התאמת מידה אלגוריתמית מדויקת", en: "Precise, algorithm-based size matching" },
-  calcListLive:              { he: "מדידה חיה של הבגד על הגוף", en: "Live fitting of the garment on your body" },
-  calcListSave:              { he: "שמירה והורדה של הלוק", en: "Save and download your look" },
   stepLabel:                 { he: "שלב 1 מתוך 2", en: "Step 1 of 2" },
-  calcHeading:                { he: "התאמת מידה אישית", en: "Personalized Size Matching" },
-  calcSubtitle:               { he: "הזן נתונים – האלגוריתם יחשב את המידה המדויקת עבורך", en: "Enter your details - the algorithm will calculate your exact size" },
+  calcHeading:                { he: "נתאים לכם מידה", en: "Find your size" },
+  calcSubtitle:               { he: "כמה פרטים קצרים, ונמליץ על המידה שתשב עליכם הכי טוב.", en: "A few details, and we'll recommend the size that fits you best." },
 
-  labelFullName:             { he: "שם מלא:", en: "Full name:" },
-  placeholderName:           { he: "לדוגמה: דנה כהן", en: "e.g. Jane Cooper" },
-  labelEmail:                { he: "אימייל:", en: "Email:" },
-  placeholderEmail:          { he: "לדוגמה: dana@example.com", en: "e.g. jane@example.com" },
+  labelFullName:             { he: "שם מלא", en: "Full name" },
+  labelEmail:                { he: "אימייל", en: "Email" },
   /* THE ARROW IS PER LANGUAGE, IN THE STRING. Arrows are not Bidi_Mirrored, so the
      glyph is drawn exactly as typed in either direction: the original shared "→" made
      Hebrew point BACKWARD. Each language now carries its own forward arrow - "←" for
      Hebrew (it sits at the visual left end of an RTL run), "→" for English. Kept as
      text (the baseline button structure, one node, data-i18n on the <button>) rather
      than an SVG child, so the button's layout is exactly the 1912c0b one. */
-  btnContinue:               { he: "המשך ←", en: "Continue →" },
+  btnContinue:               { he: "המשך", en: "Continue" },
 
-  otpTitle:                  { he: "אימות אימייל", en: "Verify your email" },
-  otpPlaceholder:            { he: "הכנס קוד בן 6 ספרות", en: "Enter the 6-digit code" },
-  btnVerifyOtp:              { he: "אמת קוד", en: "Verify code" },
-  btnResendOtp:              { he: "שלח קוד חדש", en: "Send new code" },
+  otpTitle:                  { he: "אימות האימייל", en: "Verify your email" },
+  otpPlaceholder:            { he: "קוד בן 6 ספרות", en: "6-digit code" },
+  btnVerifyOtp:              { he: "אימות", en: "Verify" },
+  btnResendOtp:              { he: "שליחת קוד חדש", en: "Send a new code" },
 
-  measurementsRefreshNotice: { he: "עדכן את המידות שלך - עבר חודש מהפעם האחרונה", en: "Update your measurements - it's been a month since last time" },
+  measurementsRefreshNotice: { he: "עבר חודש מהמדידה האחרונה. כדאי לוודא שהמידות עדיין נכונות.", en: "It's been a month since your last fitting. Check that your measurements are still right." },
   // labelAge / placeholderAge / profileLabelAge removed with the age field itself -
   // see the "AGE - REMOVED" note in app.js.
-  labelGender:               { he: "מגדר:", en: "Gender:" },
+  labelGender:               { he: "מגדר", en: "Gender" },
   genderMen:                 { he: "גבר", en: "Men" },
   genderWomen:               { he: "אישה", en: "Women" },
-  labelHeight:               { he: 'גובה (בס"מ):', en: "Height (cm):" },
-  placeholderHeight:         { he: "לדוגמה: 175", en: "e.g. 175" },
-  labelWeight:               { he: 'משקל (בק"ג):', en: "Weight (kg):" },
-  placeholderWeight:         { he: "לדוגמה: 68", en: "e.g. 68" },
+  labelHeight:               { he: "גובה (ס״מ)", en: "Height (cm)" },
+  labelWeight:               { he: "משקל (ק״ג)", en: "Weight (kg)" },
   /* Estimate from a photo (setupPhotoEstimate() in app.js). Shipped text: never name
      the model behind it (CLAUDE.md §2.24). */
   photoEstimateBtn:          { he: "הערכת מידות מתמונה", en: "Estimate from a photo" },
-  photoEstimateBusy:         { he: "מעריכים מידות…", en: "Estimating…" },
-  photoEstimateAgain:        { he: "החלפת תמונה", en: "Try another photo" },
-  photoEstimateNote:         { he: "התמונה משמשת רק לחישוב ולא נשמרת", en: "Your photo is used only for this estimate and isn't stored" },
+  photoEstimateBusy:         { he: "מחשבים את המידות", en: "Working out your measurements" },
+  photoEstimateAgain:        { he: "תמונה אחרת", en: "Try another photo" },
+  photoEstimateNote:         { he: "התמונה משמשת לחישוב בלבד ואינה נשמרת", en: "The photo is used only for this and isn't stored" },
   photoEstimateDone:         { he: "בדקו את המספרים ותקנו אם צריך", en: "Check the numbers and correct them if needed" },
   photoEstimateFailed:       { he: "לא הצלחנו להעריך מהתמונה. נסו תמונה של כל הגוף, או מלאו ידנית.", en: "We couldn't estimate from this photo. Try a full-body photo, or fill in the fields." },
   photoEstimateFull:         { he: "כל המידות כבר מלאות. מחקו מידה כדי להעריך אותה מתמונה.", en: "Every measurement is already filled in. Clear one to estimate it from a photo." },
@@ -123,22 +114,18 @@ const I18N = {
   photoSourcePhoto:          { he: "בחירת תמונה", en: "Choose a photo" },
   photoSourceFile:           { he: "העלאת קובץ", en: "Upload a file" },
   photoCamHint:              { he: "התרחקו עד שכל הגוף בפריים", en: "Step back until your whole body is in frame" },
-  photoCamHold:              { he: "מעולה! עומדים בלי לזוז…", en: "Great - hold still…" },
-  photoCamShot:              { he: "צולם ✓", en: "Got it ✓" },
+  photoCamHold:              { he: "מצוין, עמדו בלי לזוז", en: "Great, hold still" },
+  photoCamShot:              { he: "צולם", en: "Got it" },
   photoCamManualHint:        { he: "עמדו כך שכל הגוף בפריים ולחצו על צילום", en: "Stand with your whole body in frame and tap Take photo" },
   photoCamShoot:             { he: "צילום", en: "Take photo" },
   photoCamCancel:            { he: "ביטול", en: "Cancel" },
   photoCamDenied:            { he: "אין גישה למצלמה. אפשר לבחור תמונה במקום.", en: "No camera access. You can choose a photo instead." },
   estimateTag:               { he: "הערכה", en: "Estimate" },
-  btnNextScreen:             { he: "המשך לחדר המדידה הוירטואלי ←", en: "Continue to the virtual fitting room →" },   /* arrow: see btnContinue */
-  fineTuneLabel:             { he: "כוונון עדין", en: "Fine-tune" },
-  labelChest:                { he: 'היקף חזה (בס"מ)', en: "Chest circumference (cm)" },
-  optionalTag:               { he: "(אופציונלי)", en: "(optional)" },
-  placeholderChest:          { he: "לדוגמה: 94", en: "e.g. 94" },
-  labelWaist:                { he: 'היקף מותניים (בס"מ)', en: "Waist circumference (cm)" },
-  placeholderWaist:          { he: "לדוגמה: 80", en: "e.g. 80" },
-  labelLegs:                 { he: 'אורך רגליים (בס"מ)', en: "Leg length (cm)" },
-  placeholderLegs:           { he: "לדוגמה: 102", en: "e.g. 102" },
+  btnNextScreen:             { he: "המשך לחדר המדידה", en: "Continue to the fitting room" },   /* arrow: see btnContinue */
+  fineTuneLabel:             { he: "מידות נוספות, לא חובה", en: "More measurements, optional" },
+  labelChest:                { he: "היקף חזה (ס״מ)", en: "Chest (cm)" },
+  labelWaist:                { he: "היקף מותניים (ס״מ)", en: "Waist (cm)" },
+  labelLegs:                 { he: "אורך רגליים (ס״מ)", en: "Leg length (cm)" },
 
   /* Terms & accuracy consent - ONE checkbox row inside #resultActions plus the policy
      popup (#termsModal) it links to (see the COMPLIANCE block in app.js).
@@ -153,7 +140,7 @@ const I18N = {
                                en: "<strong>Please note:</strong> sizing accuracy is based on the visual data and the measurements you enter. Leaving any measurement field incomplete may affect the algorithm's accuracy, and the system does not guarantee 100% accuracy in those cases." },
   consentTermsPrefix:        { he: "אני מאשר/ת את", en: "I accept PEAR's" },
   consentTermsLink:          { he: "תנאי השימוש ומדיניות הפרטיות", en: "Terms of Use and Privacy Policy" },
-  consentTermsSuffix:        { he: "של PEAR.", en: "." },
+  consentTermsSuffix:        { he: " של PEAR.", en: "." },
   consentGateHint:           { he: "יש לסמן את התיבה כדי להמשיך", en: "Tick the box to continue" },
   termsAccuracyTitle:        { he: "דיוק הדיגום", en: "Sizing accuracy" },
   termsDataTitle:            { he: "עיבוד נתוני המידות", en: "Your measurement data" },
@@ -164,48 +151,45 @@ const I18N = {
   /* Cookie / local-storage banner (cookie-consent.js). The two category descriptions
      name what the room ACTUALLY stores - keep them in step with the storage keys. */
   cookieBannerAria:          { he: "הסכמה לעוגיות", en: "Cookie consent" },
-  cookieText:                { he: "אנו משתמשים בעוגיות ובזיכרון מקומי כדי לשמור את העדפות המידה שלך ולשפר את חווית ההתאמה.", en: "We use cookies and local storage to save your size preferences and improve your fitting experience." },
-  cookieAcceptAll:           { he: "מאשר/ת הכל", en: "Accept all" },
+  cookieText:                { he: "אנחנו משתמשים בעוגיות ובזיכרון מקומי כדי לשמור את העדפות המידה שלכם ולשפר את חוויית המדידה.", en: "We use cookies and local storage to remember your size preferences and improve your fitting." },
+  cookieAcceptAll:           { he: "אישור הכול", en: "Accept all" },
   cookieSettings:            { he: "הגדרות", en: "Settings" },
   cookieEssentialTitle:      { he: "חיוניים", en: "Essential" },
-  cookieEssentialDesc:       { he: "זיהוי המכשיר, התחברות מאובטחת ושמירת בחירות ההסכמה שלך.", en: "Device recognition, secure sign-in and remembering your consent choices." },
+  cookieEssentialDesc:       { he: "זיהוי המכשיר, התחברות מאובטחת ושמירת בחירות ההסכמה שלכם.", en: "Device recognition, secure sign-in and your consent choices." },
   cookieAlwaysOn:            { he: "תמיד פעיל", en: "Always on" },
   cookiePrefsTitle:          { he: "העדפות", en: "Preferences" },
-  cookiePrefsDesc:           { he: "שפת הממשק, תזכורות לעדכון מידות וגלריית המדידות שלך.", en: "Interface language, measurement-update reminders and your fit gallery." },
+  cookiePrefsDesc:           { he: "שפת הממשק, תזכורות לעדכון מידות ורשימת המדידות הקודמות.", en: "Interface language, measurement reminders and your previous fittings." },
   cookieSaveChoices:         { he: "שמירת הבחירה", en: "Save choices" },
 
-  profileAria:               { he: "פרופיל משתמש · User profile", en: "User profile" },
-  profileLabelHeight:        { he: "גובה:", en: "Height:" },
-  profileLabelWeight:        { he: "משקל:", en: "Weight:" },
-  profileLabelSize:          { he: "מידה:", en: "Size:" },
+  profileAria:               { he: "החשבון שלי", en: "My account" },
+  profileLabelHeight:        { he: "גובה", en: "Height" },
+  profileLabelWeight:        { he: "משקל", en: "Weight" },
+  profileLabelSize:          { he: "מידה", en: "Size" },
   profileLogout:             { he: "התנתקות", en: "Log out" },
 
-  focusBarPrefix:            { he: "מדידת פריט ממוקדת:", en: "Focused fitting:" },
   /* Fullscreen segmented switch (was "Back to Store") - icon-only, so just the
      two paired accessible names, cycled by setupFullscreenToggle() in app.js
      as document.fullscreenElement changes. */
-  fullscreenToggleAria:      { he: "מסך מלא · Full screen", en: "Full screen" },
-  fullscreenExitAria:        { he: "יציאה ממסך מלא · Exit full screen", en: "Exit full screen" },
-  editMeasurementsAria:      { he: "עריכת מידות · Edit measurements", en: "Edit measurements" },
+  fullscreenToggleAria:      { he: "מסך מלא", en: "Full screen" },
+  fullscreenExitAria:        { he: "יציאה ממסך מלא", en: "Exit full screen" },
   editMeasurementsLabel:     { he: "עריכת מידות", en: "Edit measurements" },
-  appHeaderSub:              { he: "חדר הלבשה וירטואלי", en: "Virtual Fitting Room" },
-  cartBtnAria:               { he: "סל קניות · Shopping cart", en: "Shopping cart" },
+  appHeaderSub:              { he: "חדר מדידה וירטואלי", en: "Virtual fitting room" },
+  cartBtnAria:               { he: "סל הקניות", en: "Shopping cart" },
   /* Cart dropdown - mirrors the host store's real cart (see the Full
      Bi-directional Cart Sync comment block in app.js). */
-  cartDropdownTitle:         { he: "הסל שלך", en: "Your cart" },
+  cartDropdownTitle:         { he: "הסל שלכם", en: "Your cart" },
   cartDropdownEmpty:         { he: "הסל ריק", en: "Your cart is empty" },
   /* Shown when the host store's cart COUNT is known but its line items are
      not readable - see the countOnly branch in renderCartDropdown(). */
   cartDropdownCountOnly:     { he: "{n} פריטים בסל בחנות", en: "{n} items in your store cart" },
-  cartRemoveItemAria:        { he: "הסר פריט · Remove item", en: "Remove item" },
+  cartRemoveItemAria:        { he: "הסרת הפריט", en: "Remove item" },
 
-  personalTitlePrefix:       { he: "ככה המידה", en: "Here's how size" },
-  personalTitleSuffix:       { he: "נראית עליך", en: "looks on you" },
-  activeGarmentEyebrow:      { he: "פריט נמדד", en: "Item being fitted" },
+  personalTitlePrefix:       { he: "כך נראית עליכם מידה", en: "Size" },
+  personalTitleSuffix:       { he: "", en: "on you" },
 
-  flipCamAria:               { he: "הפוך מצלמה · Flip camera", en: "Flip camera" },
-  swatchesAria:              { he: "צבע · Colour", en: "Colour" },
-  liveCountdownLabel:        { he: "שניות", en: "seconds" },
+  flipCamAria:               { he: "החלפת מצלמה", en: "Switch camera" },
+  swatchesAria:              { he: "צבע", en: "Colour" },
+  liveCountdownLabel:        { he: "שניות", en: "sec" },
   /* Shown by the body-presence gate while it waits for the shopper to step into frame -
      see awaitBodyPresence() in app.js. Worded as "step BACK", not "step in": the gate's
      commonest miss is a shopper too close for the required landmarks (hips/knees
@@ -216,89 +200,90 @@ const I18N = {
      SELF-TIMER" in app.js. Step 1 is the one that matters most: the render is only as
      complete as the body it can see. */
   camGuideTitle:             { he: "לפני שמתחילים", en: "Before you start" },
-  camGuideSub:               { he: "שלושה צעדים קטנים לתוצאה הכי מדויקת", en: "Three quick steps to the most accurate result" },
   camGuideStep1Title:        { he: "כל הגוף בפריים", en: "Your whole body in frame" },
-  camGuideStep1:             { he: "התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים. אם חלק מהגוף לא בתמונה, התוצאה לא תהיה מלאה ומדויקת.",
-                               en: "Step back until you're visible from head to feet. If part of your body is out of frame, the result won't be complete or accurate." },
-  camGuideStep2Title:        { he: "מכשיר יציב ואור מלפנים", en: "A steady device, light in front" },
-  camGuideStep2:             { he: "הניחו את המכשיר במקום יציב, ועמדו כשהאור מולכם ולא מאחוריכם.",
-                               en: "Set the device down somewhere steady and face the light, with none behind you." },
-  camGuideStep3Title:        { he: "טיימר להתמקמות", en: "A timer to get in place" },
-  camGuideStep3:             { he: "צריכים זמן להתרחק? לחצו על הטיימר בפינת המצלמה ובחרו 3, 5 או 10 שניות.",
-                               en: "Need time to step back? Tap the timer in the camera corner and pick 3, 5 or 10 seconds." },
-  camGuideGo:                { he: "הבנתי, פתחו מצלמה", en: "Got it, open the camera" },
+  camGuideStep1:             { he: "התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים.", en: "Step back until you're visible from head to feet." },
+  camGuideStep2Title:        { he: "מכשיר יציב ואור מלפנים", en: "Steady device, light in front" },
+  camGuideStep2:             { he: "הניחו את המכשיר במקום יציב, ועמדו כשהאור מולכם.", en: "Set the device down somewhere steady and face the light." },
+  camGuideStep3Title:        { he: "זמן להתמקם", en: "Time to get in place" },
+  camGuideStep3:             { he: "בטיימר שבפינת המצלמה אפשר לבחור 3, 5 או 10 שניות.", en: "The timer in the camera corner gives you 3, 5 or 10 seconds." },
+  camGuideGo:                { he: "פתיחת המצלמה", en: "Open the camera" },
   timerAria:                 { he: "טיימר לפני המדידה", en: "Timer before the fitting" },
-  timerMenuTitle:            { he: "טיימר", en: "Timer" },
   timerOff:                  { he: "כבוי", en: "Off" },
   timerSecShort:             { he: "שנ׳", en: "s" },
   timerValue:                { he: "{n} שנ׳", en: "{n}s" },
-  timerHelp:                 { he: "גררו או הקישו לבחירה", en: "Drag or tap to choose" },
-  otpVerifiedTitle:          { he: "אומתתם בהצלחה", en: "You're verified" },
+  otpVerifiedTitle:          { he: "האימייל אומת", en: "Email verified" },
   countdownHint:             { he: "התרחקו עד שכל הגוף בפריים", en: "Step back until your whole body is in frame" },
   countdownHintReady:        { he: "מתחילים", en: "Starting" },
-  countdownHintPrep:         { he: "מתכוננים - התרחקו עד שכל הגוף בפריים", en: "Getting ready - step back until your whole body is in frame" },
+  countdownHintPrep:         { he: "מתכוננים. התרחקו עד שכל הגוף בפריים.", en: "Getting ready. Step back until your whole body is in frame." },
   /* Progressive loading-state guidance (#scanStepText) - cycled by
      startScanTimer()/updateScanTimer() in app.js while #scanOverlay is up,
      one step at a time, so the shopper always knows what's happening and how
      to help (frame themselves, hold still, wait for the garment). */
-  scanStepFrame:             { he: "קח כמה צעדים אחורה שיראו אותך בבירור", en: "Please step back so your full body is in frame" },
-  scanStepCalibrate:         { he: "מכייל פרופורציות גוף ותאורה...", en: "Calibrating body proportions & lighting..." },
-  scanStepFitting:           { he: "מלביש את הטקסטורה והבד...", en: "Fitting active garment physics..." },
-  camPlaceholderText:        { he: "כדי להתחיל במדידה, נשמח לקבל גישה למצלמה. אל דאגה, הצילום משמש למדידת מידות הגוף בלבד ואינו נשמר בשרתים שלנו.", en: "To start your fitting, we'll need access to your camera. Don't worry - the footage is used only to measure your body and is never stored on our servers." },
-  startCamBtn:               { he: "הפעלת מצלמה לתחילת מדידה", en: "Turn on camera to start fitting" },
-  captureBtnLabel:           { he: "מתחילים במדידה", en: "Start fitting" },
-  addToCartAria:             { he: "הוסף לסל", en: "Add to Cart" },
-  addToCartLabel:            { he: "הוסף לסל", en: "Add to Cart" },
+  scanStepFrame:             { he: "התרחקו מעט, כדי שנראה אתכם מהראש ועד הרגליים", en: "Step back a little so we can see you from head to feet" },
+  scanStepCalibrate:         { he: "מתאימים את התאורה והפרופורציות", en: "Adjusting to your light and proportions" },
+  scanStepFitting:           { he: "מלבישים את הפריט", en: "Putting the item on you" },
+  camPlaceholderText:        { he: "כדי למדוד נבקש גישה למצלמה. הצילום משמש למדידה בלבד ואינו נשמר בשרתים שלנו.", en: "We need your camera for the fitting. The video is used only for that and is never stored on our servers." },
+  startCamBtn:               { he: "הפעלת המצלמה", en: "Turn on camera" },
+  captureBtnLabel:           { he: "התחלת מדידה", en: "Start fitting" },
+  addToCartAria:             { he: "הוספה לסל", en: "Add to cart" },
+  addToCartLabel:            { he: "הוספה לסל", en: "Add to cart" },
 
-  catalogTitle:              { he: "בחר בגד מהקטלוג", en: "Choose a garment from the catalog" },
-  clTitle:                   { he: "השלמת הלוק", en: "Complete the Look" },
+  catalogTitle:              { he: "בחירת בגד מהקטלוג", en: "Choose a garment" },
+  clTitle:                   { he: "השלמת הלוק", en: "Complete the look" },
+  captureBtnStop:           { he: "עצירה", en: "Stop" },
+  replayTitle:              { he: "ההקלטה שלכם", en: "Your recording" },
+  replayAgain:              { he: "צפייה חוזרת", en: "Watch again" },
+  replayDownload:           { he: "הורדה", en: "Download" },
+  sizePicked:               { he: "מידה {size}", en: "Size {size}" },
+  sizeFitTighter:           { he: "צמודה יותר מהמומלצת", en: "Tighter than recommended" },
+  sizeFitLooser:            { he: "משוחררת יותר מהמומלצת", en: "Looser than recommended" },
+  sizeFitExact:             { he: "המידה המומלצת לכם", en: "Your recommended size" },
+  szSoldOutLegend:          { he: "מידה עם קו חוצה אזלה מהמלאי", en: "A crossed-out size is out of stock" },
   clTried:                   { he: "מדדת", en: "Tried" },   // a garment you tried, on its Complete the Look card
   focusSizeWord:             { he: "מידה", en: "Size" },
-  lookTypeLabel:             { he: "לוק מלא · חולצה + מכנסיים", en: "Full look · top + bottoms" },
-  szRecommendedHint:         { he: "★ מומלצת", en: "★ Recommended" },
+  lookTypeLabel:             { he: "לוק מלא, חולצה ומכנסיים", en: "Full look, top and bottoms" },
+  szRecommendedHint:         { he: "המומלצת לכם: {size}", en: "Recommended for you: {size}" },
   lookViewFront:             { he: "חזית", en: "Front" },
   lookViewBack:              { he: "גב", en: "Back" },
   lookViewNoBack:            { he: "אין גב", en: "No back" },
-  clArrowPrevAria:           { he: "גלול שמאלה · Scroll left", en: "Scroll left" },
-  clArrowNextAria:           { he: "גלול ימינה · Scroll right", en: "Scroll right" },
+  clArrowPrevAria:           { he: "גלילה שמאלה", en: "Scroll left" },
+  clArrowNextAria:           { he: "גלילה ימינה", en: "Scroll right" },
 
-  pearGalleryAria:           { he: "גלריית מדידות", en: "Fitting gallery" },
-  pipTitle:                  { he: "מדידות קודמות", en: "Previous Fits" },
-  pipRetakeLabel:            { he: "מדוד שוב", en: "Measure again" },
-  galleryClearLabel:         { he: "נקה", en: "Clear" },
-  compareBarLabel:           { he: "השוואה בין המראה הנבחר", en: "Compare selected looks" },
+  pearGalleryAria:           { he: "מדידות קודמות", en: "Previous fittings" },
+  pipTitle:                  { he: "מדידות קודמות", en: "Previous fittings" },
+  pipRetakeLabel:            { he: "מדידה חוזרת", en: "Fit again" },
+  galleryClearLabel:         { he: "ניקוי", en: "Clear" },
+  compareBarLabel:           { he: "השוואת המראות שנבחרו", en: "Compare selected looks" },
 
   pearCompareAria:           { he: "השוואת מדידות", en: "Compare fittings" },
-  pcmpTitle:                 { he: "השוואת מדידות", en: "Compare Fits" },
-  ariaClose:                 { he: "סגור", en: "Close" },
+  pcmpTitle:                 { he: "השוואת מדידות", en: "Compare fittings" },
+  ariaClose:                 { he: "סגירה", en: "Close" },
 
-  garmentDetectAria:         { he: "בחירת בגד מהתמונה שהעלית", en: "Choose a garment from the uploaded photo" },
-  gdTitle:                   { he: "בחר/י את הבגד", en: "Choose the garment" },
-  gdTabsAria:                { he: "בחירת סוג בגד", en: "Choose garment type" },
-  gdTabTop:                  { he: "עליון", en: "Top" },
-  gdTabBottom:               { he: "תחתון", en: "Bottom" },
-  gdLoadingLabel:            { he: "מזהה בגדים…", en: "Detecting garments…" },
-  gdEmptyText:               { he: "לא זוהו בגדים בתמונה.", en: "No garments were detected in the photo." },
-  gdRetryBtn:                { he: "בחר/י תמונה אחרת", en: "Choose another photo" },
-  gdHint:                    { he: "לחצ/י על המסגרת הכחולה סביב הבגד שתרצה/י למדוד", en: "Tap the blue frame around the garment you'd like to measure" },
+  garmentDetectAria:         { he: "בחירת בגד מהתמונה", en: "Choose a garment from the photo" },
+  gdTitle:                   { he: "בחירת הבגד", en: "Choose the garment" },
+  gdTabsAria:                { he: "סוג הבגד", en: "Garment type" },
+  gdTabTop:                  { he: "חלק עליון", en: "Top" },
+  gdTabBottom:               { he: "חלק תחתון", en: "Bottom" },
+  gdLoadingLabel:            { he: "מחפשים בגדים בתמונה", en: "Looking for garments" },
+  gdEmptyText:               { he: "לא מצאנו בגדים בתמונה. נסו תמונה אחרת, ברורה יותר.", en: "We couldn't find a garment in this photo. Try another, clearer one." },
+  gdRetryBtn:                { he: "בחירת תמונה אחרת", en: "Choose another photo" },
+  gdHint:                    { he: "הקישו על המסגרת שסביב הבגד שתרצו למדוד", en: "Tap the frame around the garment you'd like to try on" },
 
-  lockedHeadline:            { he: "תודה שניסית<br>את PEAR", en: "Thank you for trying<br>PEAR" },
-  lockedHeading:             { he: "המדידה כבר בוצעה", en: "Measurement already completed" },
-  lockedSubtitle:            { he: "כבר ביצעת את המדידה הווירטואלית שלך בדמו. תודה!", en: "You've already completed your virtual fitting in this demo. Thank you!" },
+  lockedHeading:             { he: "המדידה הושלמה", en: "Your fitting is complete" },
+  lockedSubtitle:            { he: "ההדגמה כוללת מדידה אחת. תודה שניסיתם את PEAR.", en: "The demo includes one fitting. Thank you for trying PEAR." },
 
-  resultLabelDefault:       { he: "המידה המומלצת עבורך:", en: "Your recommended size:" },
-  resultLabelError:         { he: "שגיאה בנתונים:", en: "Data error:" },
-  sizeResultInvalid:        { he: "נתונים לא הגיוניים", en: "Values out of range" },
-  bestSizeOutOfRange:       { he: "מידה מחוץ לטווח", en: "Size out of range" },
+  resultLabelDefault:       { he: "המידה המומלצת לכם", en: "Your recommended size" },
+  resultLabelError:         { he: "כדאי לבדוק את המספרים", en: "Please check the numbers" },
+  sizeResultInvalid:        { he: "הערכים לא נראים נכונים", en: "These values don't look right" },
   // bestSizeOutOfRange above is DEAD (the old unbounded "closest match" fallback).
   // resultLabelApprox is LIVE again since 2026-10-13: lib/sizing.js's THE SUGGESTED SIZE
   // offers the nearest row when none fits exactly (verdict.approx) - applySizeVerdict().
-  resultLabelApprox:        { he: "אין מידה מדויקת עבורך. מידה מוצעת:", en: "No exact size for you. Suggested size:" },
+  resultLabelApprox:        { he: "אין מידה מדויקת עבורכם. המידה הקרובה ביותר:", en: "No exact size for you. The closest one:" },
   // Screen 1's "item selected" banner (app.js init(), focusCalcHint) - {name} is the garment.
-  focusCalcHint:            { he: "נבחר הפריט <strong>{name}</strong> - מלא מידות כדי להמשיך למדידה הוירטואלית.", en: "Selected item: <strong>{name}</strong> - enter your measurements to continue to the virtual fitting." },
+  focusCalcHint:            { he: "הפריט שנבחר: <strong>{name}</strong>", en: "Selected item: <strong>{name}</strong>" },
   // Shown when height+weight genuinely fit NEITHER chart - see calculateSize()'s
   // "fits neither" branch.
-  resultLabelNoMatch:       { he: "לא נמצאה מידה מתאימה:", en: "No matching size found:" },
+  resultLabelNoMatch:       { he: "לא מצאנו מידה מתאימה", en: "We couldn't find a matching size" },
   sizeResultNoMatch:        { he: "אין התאמה", en: "No match" },
   // Narrower than sizeResultNoMatch above: shown specifically when height/weight sit
   // ABOVE the resolved adult chart's own bounds (not merely in the gap between charts) -
@@ -308,7 +293,7 @@ const I18N = {
   // The size service (POST /api/size) did not answer, after one retry - see
   // calculateSize()'s failure branch. Not a verdict about the shopper, so it says
   // nothing about their measurements; the next keystroke or Enter asks again.
-  resultLabelServiceError:  { he: "לא הצלחנו לחשב מידה כרגע:", en: "We couldn't calculate your size:" },
+  resultLabelServiceError:  { he: "לא הצלחנו לחשב מידה כרגע", en: "We couldn't work out your size right now" },
   sizeResultServiceError:   { he: "נסו שוב בעוד רגע", en: "Try again in a moment" },
   // Appended to a bare child-chart size ("12" -> "12 (ילדים)") everywhere a size
   // value is displayed or logged - see formatSizeLabel(). Adult sizes are never
@@ -346,29 +331,29 @@ const I18N = {
      otherwise reads the size display, adds to cart and finds out from the storefront.
      Deliberately does NOT invent an alternative to soften it. */
   stockSoldOutNone: {
-    he: "המידה המומלצת שלך היא {size}, אך היא אזלה מהמלאי כרגע.",
+    he: "המידה המומלצת לכם היא {size}, והיא אזלה מהמלאי כרגע.",
     en: "Your recommended size is {size}, but it's currently out of stock.",
   },
   /* The in-room ladder's marker for a size the store cannot sell. Short because it is
      rendered inside a size button's accessible name, not as visible text. */
   /* OTHER COLOURS OF THIS GARMENT (app.js) - said when other colours still have the size. */
   stockSoldOutColors: {
-    he: "אין מידה {size} בצבע הזה. פריטים דומים שיש בהם את המידה שלך:",
+    he: "אין מידה {size} בצבע הזה. פריטים דומים שיש בהם את המידה שלכם:",
     en: "No size {size} in this colour. Similar items that have your size:",
   },
   /* NO EXACT SIZE (app.js renderStockNotice) - the body falls between the chart's rows and
      similar items carry the nearest size. Shown INSTEAD of resultLabelApprox + the size. */
-  resultLabelNoSize: { he: "אין מידה עבורך בפריט הזה.", en: "No size for you in this item." },
+  resultLabelNoSize: { he: "אין מידה עבורכם בפריט הזה.", en: "No size for you in this item." },
   noSizeSimilar: {
-    he: "פריטים דומים שאפשר למדוד במידה הקרובה אליך ({size}):",
+    he: "פריטים דומים שאפשר למדוד במידה הקרובה אליכם ({size}):",
     en: "Similar items you can try in your nearest size ({size}):",
   },
   colorAltTry:     { he: "למדוד", en: "Try on" },
   colorAltTryAria: { he: "למדוד בצבע הזה", en: "Try on in this colour" },
   stockSoldOutBadge: { he: "אזל מהמלאי", en: "Out of stock" },
-  errNameRequired:          { he: "נא להזין שם מלא.", en: "Please enter your full name." },
-  errEmailInvalid:          { he: "נא להזין כתובת אימייל תקינה.", en: "Please enter a valid email address." },
-  errGenericRetry:          { he: "נא לבדוק את הפרטים ולנסות שוב.", en: "Please check your details and try again." },
+  errNameRequired:          { he: "יש להזין שם מלא", en: "Please enter your full name" },
+  errEmailInvalid:          { he: "יש להזין כתובת אימייל תקינה", en: "Please enter a valid email address" },
+  errGenericRetry:          { he: "בדקו את הפרטים ונסו שוב", en: "Check your details and try again" },
 
   /* ── LOCALIZATION PASS ────────────────────────────────────────────────
      Everything below used to be a hardcoded Hebrew literal at its call
@@ -380,67 +365,65 @@ const I18N = {
   /* OTP / verification */
   otpSecondsRemaining:      { he: "שניות נותרו", en: "seconds remaining" },
   otpExpired:               { he: "הקוד פג תוקף", en: "Code expired" },
-  otpSentTo:                { he: "שלחנו קוד ל:", en: "We sent a code to:" },
-  otpAlreadyRegistered:     { he: "האימייל הזה כבר רשום - שלחנו קוד לאימות זהות", en: "This email is already registered - we've sent a code to verify it's you" },
-  otpEnter6Digits:          { he: "נא להזין קוד בן 6 ספרות.", en: "Please enter the 6-digit code." },
-  otpSomethingWrong:        { he: "משהו השתבש - נא לשלוח קוד חדש.", en: "Something went wrong - please request a new code." },
-  otpExpiredResend:         { he: "הקוד פג תוקף. שלח שוב", en: "That code expired. Send a new one" },
-  otpWrongCode:            { he: "קוד שגוי. נסה שוב", en: "Wrong code. Try again" },
+  otpSentTo:                { he: "שלחנו קוד אל", en: "We sent a code to" },
+  otpAlreadyRegistered:     { he: "האימייל הזה כבר רשום. שלחנו אליו קוד לאימות.", en: "This email is already registered. We've sent it a code." },
+  otpEnter6Digits:          { he: "יש להזין קוד בן 6 ספרות", en: "Please enter the 6-digit code" },
+  otpSomethingWrong:        { he: "משהו השתבש. שלחו קוד חדש ונסו שוב.", en: "Something went wrong. Send a new code and try again." },
+  otpExpiredResend:         { he: "הקוד פג תוקף. שלחו קוד חדש.", en: "That code has expired. Send a new one." },
+  otpWrongCode:            { he: "הקוד שגוי. נסו שוב.", en: "Wrong code. Please try again." },
   otpResent:                { he: "קוד חדש נשלח", en: "A new code has been sent" },
-  otpResendFailed:          { he: "שליחת הקוד נכשלה - נסה שוב.", en: "Couldn't send the code - please try again." },
-  otpSendFailed:            { he: "שליחת קוד האימות נכשלה - נסה שוב.", en: "Couldn't send the verification code - please try again." },
+  otpResendFailed:          { he: "לא הצלחנו לשלוח את הקוד. נסו שוב.", en: "We couldn't send the code. Please try again." },
+  otpSendFailed:            { he: "לא הצלחנו לשלוח קוד אימות. נסו שוב.", en: "We couldn't send the code. Please try again." },
 
   /* identity / device linking */
-  errDeviceLinkFailed:      { he: "שיוך המכשיר נכשל - נסה שוב.", en: "Couldn't link this device - please try again." },
-  errNetworkRetry:          { he: "שגיאת רשת - נסה שוב.", en: "Network error - please try again." },
+  errDeviceLinkFailed:      { he: "לא הצלחנו לזהות את המכשיר. נסו שוב.", en: "We couldn't recognise this device. Please try again." },
+  errNetworkRetry:          { he: "אין חיבור לרשת. נסו שוב.", en: "No network connection. Please try again." },
 
   /* Fallbacks in index.html that app.js overwrites at runtime - keyed so the very first
      paint is already in the page's language, and so a toggle never leaves Hebrew in the
      English room (the runtime writers repaint over them on "pear:languagechanged"). */
   otpCountdownStart:        { he: "60 שניות נותרו", en: "60 seconds remaining" },
-  agPrepVerifying:          { he: "מאמתים את תמונות הבגד · Verifying garment assets", en: "Verifying garment assets" },
-  sizeMismatchUpdateBtn:    { he: "עדכן מידות · Update Profile Sizes", en: "Update profile sizes" },
-  gdDetecting:              { he: "מזהה בגדים בתמונה…", en: "Finding garments in the photo…" },
-  gdNone:                   { he: "לא זוהו בגדים", en: "No garments found" },
-  gdOutfit:                 { he: "זוהתה תלבושת מלאה · בחר/י עליון או תחתון", en: "Full outfit found · choose the top or the bottom" },
-  gdImageAlt:               { he: "התמונה שהועלתה", en: "Your uploaded photo" },
+  agPrepVerifying:          { he: "טוענים את תמונות הפריט", en: "Loading the item photos" },
+  sizeMismatchUpdateBtn:    { he: "עדכון מידות", en: "Update measurements" },
+  gdDetecting:              { he: "מחפשים בגדים בתמונה", en: "Looking for garments in the photo" },
+  gdNone:                   { he: "לא מצאנו בגדים", en: "No garments found" },
+  gdOutfit:                 { he: "מצאנו חלק עליון וחלק תחתון. בחרו מה למדוד.", en: "We found a top and a bottom. Choose which to try on." },
+  gdImageAlt:               { he: "התמונה שהעליתם", en: "Your uploaded photo" },
   fullscreenTitle:          { he: "מסך מלא", en: "Full screen" },
-  cartAria:                 { he: "סל קניות · Shopping cart", en: "Shopping cart" },
-  engineTitle:              { he: "מנוע", en: "Engine" },
-  flipCamTitle:             { he: "הפוך מצלמה", en: "Flip camera" },
-  galleryClearTitle:        { he: "נקה גלריה", en: "Clear gallery" },
+  cartAria:                 { he: "סל הקניות", en: "Shopping cart" },
+  flipCamTitle:             { he: "החלפת מצלמה", en: "Switch camera" },
+  galleryClearTitle:        { he: "ניקוי המדידות הקודמות", en: "Clear previous fittings" },
 
   /* Live / photo mode (setupFitMode() in app.js). Shipped text: never name the model
      behind the photo path (CLAUDE.md §2.24). */
   fitModeAria:              { he: "מצב מדידה", en: "Fitting mode" },
-  fitModeLive:              { he: "לייב", en: "Live" },
+  fitModeLive:              { he: "וידאו חי", en: "Live video" },
   fitModePhoto:             { he: "תמונה", en: "Photo" },
-  fitModePhotoHint:         { he: "תמונה אחת, כל הגוף בפריים מהראש ועד כפות הרגליים, עומדים ישר מול המצלמה", en: "One photo, your whole body in frame from head to feet, standing straight to the camera" },
+  fitModePhotoHint:         { he: "עמדו ישר מול המצלמה, כשכל הגוף בפריים.", en: "Stand straight, facing the camera, with your whole body in frame." },
   photoFitShoot:            { he: "צילום תמונה", en: "Take photo" },
-  photoFitShootSub:         { he: "Take photo", en: "Take photo" },
-  photoBodyOk:              { he: "כל הגוף בפריים ✓", en: "Whole body in frame ✓" },
-  photoBodyFeet:            { he: "התרחקו - לא רואים את הרגליים", en: "Step back - your legs aren't in frame" },
-  photoBodyHead:            { he: "התרחקו - לא רואים את הראש", en: "Step back - your head isn't in frame" },
+  photoBodyOk:              { he: "כל הגוף בפריים", en: "Whole body in frame" },
+  photoBodyFeet:            { he: "התרחקו, לא רואים את הרגליים", en: "Step back, your legs aren't in frame" },
+  photoBodyHead:            { he: "התרחקו, לא רואים את הראש", en: "Step back, your head isn't in frame" },
   photoBodyNone:            { he: "עמדו מול המצלמה, כל הגוף בפריים", en: "Stand facing the camera, whole body in frame" },
-  photoFitBusy:             { he: "מלבישים את הבגד על התמונה…", en: "Putting the garment on your photo…" },
-  photoFitFailed:           { he: "לא הצלחנו להלביש את הבגד על התמונה. נסו תמונה אחרת, או מדידה בלייב.", en: "We couldn't put the garment on this photo. Try another photo, or the live fitting." },
+  photoFitBusy:             { he: "מלבישים את הפריט על התמונה", en: "Putting the item on your photo" },
+  photoFitFailed:           { he: "לא הצלחנו להלביש את הפריט על התמונה. נסו תמונה אחרת, או מדידה בווידאו חי.", en: "We couldn't put the item on this photo. Try another photo, or the live fitting." },
   photoFitNotFullBody:      { he: "לא רואים את כל הגוף בתמונה. התרחקו כך שתיראו מהראש ועד כפות הרגליים, ונסו שוב.", en: "Your whole body isn't in the photo. Step back so you're visible from head to feet, and try again." },
   photoFitCheckFailed:      { he: "לא הצלחנו לבדוק את התמונה. נסו שוב בעוד רגע.", en: "We couldn't check the photo. Try again in a moment." },
-  photoFitNoGarment:        { he: "בחרו בגד מהקטלוג כדי למדוד אותו על תמונה", en: "Choose a garment from the catalog to try it on a photo" },
+  photoFitNoGarment:        { he: "בחרו פריט כדי למדוד אותו על תמונה", en: "Choose an item to try it on a photo" },
   photoFitDownload:         { he: "הורדה", en: "Download" },
   photoFitAgain:            { he: "צילום חדש", en: "New photo" },
-  photoFitResultAlt:        { he: "הבגד על התמונה שלך", en: "The garment on your photo" },
+  photoFitResultAlt:        { he: "הפריט על התמונה שלכם", en: "The item on your photo" },
   photoGalleryAria:         { he: "בחירת תמונה מהגלריה", en: "Choose a photo from your gallery" },
 
   /* camera + fitting-room entry */
-  camStarting:              { he: "מפעיל מצלמה…", en: "Starting camera…" },
-  camDenied:                { he: "לא ניתן לגשת למצלמה:", en: "Couldn't access the camera:" },
-  camDeniedHint:            { he: " - ודא הרשאת מצלמה ושהאתר מוגש מ-localhost/https.", en: " - check camera permissions and that the site is served over localhost/https." },
-  errRoomLoad:              { he: "שגיאה בטעינת חדר המדידה - ", en: "Couldn't load the fitting room - " },
+  camStarting:              { he: "מפעילים את המצלמה", en: "Starting the camera" },
+  camDenied:                { he: "אין גישה למצלמה.", en: "We can't access the camera." },
+  camDeniedHint:            { he: " אשרו את הגישה בהגדרות הדפדפן ונסו שוב.", en: " Allow camera access in your browser settings and try again." },
+  errRoomLoad:              { he: "לא הצלחנו לפתוח את חדר המדידה. רעננו את הדף ונסו שוב.", en: "We couldn't open the fitting room. Refresh the page and try again." },
   errRoomLoadRetry:         { he: "נסה לרענן את הדף", en: "try refreshing the page" },
 
   /* demo gate */
-  demoAlreadyUsed:          { he: "כבר ביצעת את המדידה הווירטואלית שלך בדמו. תודה!", en: "You've already completed your virtual fitting in this demo. Thank you!" },
+  demoAlreadyUsed:          { he: "ההדגמה כוללת מדידה אחת, והיא כבר בוצעה. תודה.", en: "The demo includes one fitting, and you've already used it. Thank you." },
 };
 
 /* A THEMED ROOM CARRIES NO ARROWS (the owner, 2026-11-25: "remove all the arrows"). Only when the
@@ -525,14 +508,6 @@ function applyI18nText(lang) {
   document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
     const entry = I18N[el.dataset.i18nAlt];
     if (entry) el.setAttribute("alt", entry[lang] || entry.he);
-  });
-  // Static "· English" partner labels that sit beside a data-i18n span as a
-  // permanent bilingual design accent (e.g. "· Complete the Look", the
-  // "Retake" span) become literal duplicates once their neighbour is itself
-  // translated to English - hide them only in that case; Hebrew mode is
-  // unchanged.
-  document.querySelectorAll("[data-i18n-hide-on-en]").forEach((el) => {
-    el.hidden = lang === "en";
   });
 }
 
@@ -644,51 +619,14 @@ function raceAllSettledForFirstSuccess(promises) {
   });
 }
 
-/* ── Language segmented switch (index.html #langSwitch) ──────────────────────
-   Apple Liquid Glass drag physics - the exact same architecture as the
-   fullscreen switch (#fullscreenToggleBtn, app.js's setupFullscreenToggle()):
-   ONE role="switch" button, a sliding translucent thumb behind two decorative
-   segments, driven entirely through pointerdown/move/up so a plain tap on
-   either half and a real press-and-drag both resolve through the same code
-   path (whichever half the pointer ends up over on release wins).
-   direction:ltr (style.css) locks this control's OWN internal layout to a
-   fixed physical order - EN always the left slot, עב always the right -
-   regardless of which language is currently active. That is what makes the
-   drag's clientX-based math correct and CONSISTENT in both directions: a
-   gesture whose meaning silently flipped depending on the page's current
-   dir would be worse UX than a control whose own geometry simply never
-   changes, matching the same reasoning the fullscreen switch already uses. */
-/* Desktop segment width - now only a FALLBACK for the (impossible in practice)
-   case where the thumb node is missing. The switch is no longer one constant
-   size at every breakpoint: style.css scales it down at ≤600px so five controls
-   fit a phone header row, so a hardcoded 42 would put the snap points ~40% wide
-   of the segments they are meant to land on. langSegW() reads the live width
-   instead. */
-const LANG_SWITCH_SEG_W = 42;   // fallback only - .lang-switch__thumb is authoritative
-
-/* The thumb's CSS width is authored to equal exactly one segment (both are
-   var(--lang-seg-w) in style.css), which makes it the cheapest honest source
-   for the current segment width. Read per gesture, not per pointermove - the
-   drag handlers already call getBoundingClientRect() on the track each move,
-   so this adds no layout read they were not already paying for. */
-function langSegW(btn) {
-  const thumb = btn.querySelector(".lang-switch__thumb");
-  return thumb?.offsetWidth || LANG_SWITCH_SEG_W;
-}
-
-function setLangThumbX(btn, px) { btn.style.setProperty("--thumb-x", px + "px"); }
-
+/* ── The language button (index.html #langSwitch) ─────────────────────────────
+   One button that names the OTHER language, and switches to it. */
 function syncLangSwitchUI(lang) {
   const btn = document.getElementById("langSwitch");
   if (!btn) return;
-  const isHe = lang === "he";
-  btn.setAttribute("aria-checked", String(isHe));
-  btn.setAttribute("aria-label", isHe ? "שפה: עברית · Language: Hebrew" : "Language: English");
-  const enSeg = btn.querySelector('[data-lang="en"]');
-  const heSeg = btn.querySelector('[data-lang="he"]');
-  if (enSeg) enSeg.classList.toggle("is-active", !isHe);
-  if (heSeg) heSeg.classList.toggle("is-active", isHe);
-  setLangThumbX(btn, isHe ? langSegW(btn) : 0);
+  btn.textContent = lang === "he" ? "EN" : "עב";
+  btn.setAttribute("aria-label", lang === "he" ? "English" : "עברית");
+  btn.setAttribute("lang", lang === "he" ? "en" : "he");
 }
 
 export function setupLangToggle() {
@@ -696,71 +634,11 @@ export function setupLangToggle() {
   const btn = document.getElementById("langSwitch");
   if (!btn || btn.dataset.wired) return;
   btn.dataset.wired = "1";
-
-  function requestLang(lang) {
+  btn.addEventListener("click", () => {
+    const lang = getActiveLang() === "he" ? "en" : "he";
     setLanguage(lang, { explicit: true });
     syncLangSwitchUI(lang);
-  }
-
-  // ── Press-and-drag physics (identical model to setupFullscreenToggle) ─────
-  let dragging = false;
-  let pointerId = null;
-  let segW = langSegW(btn);   // refreshed at each pointerdown (breakpoint may have changed)
-
-  btn.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    pointerId = e.pointerId;
-    btn.setPointerCapture(pointerId);
-    btn.classList.add("is-dragging");   // suspends the CSS spring so the thumb tracks 1:1, no lag
-    segW = langSegW(btn);   // one read per gesture; the switch cannot resize mid-drag
-    const r = btn.getBoundingClientRect();
-    const x = Math.max(0, Math.min(segW, e.clientX - r.left - segW / 2));
-    setLangThumbX(btn, x);
-    e.preventDefault();   // no text-selection/scroll gesture fighting the drag
   });
-
-  btn.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const r = btn.getBoundingClientRect();
-    const x = Math.max(0, Math.min(segW, e.clientX - r.left - segW / 2));
-    setLangThumbX(btn, x);
-  });
-
-  function endDrag(e) {
-    if (!dragging) return;
-    dragging = false;
-    try { btn.releasePointerCapture(pointerId); } catch { /* already released - browsers auto-release on pointerup anyway */ }
-    btn.classList.remove("is-dragging");   // re-arms the spring for the snap below
-    const r = btn.getBoundingClientRect();
-    const wantHe = (e.clientX - r.left) > r.width / 2;
-    if (wantHe !== (getActiveLang() === "he")) requestLang(wantHe ? "he" : "en");
-    else setLangThumbX(btn, wantHe ? segW : 0);   // released back where it started - just re-settle
-  }
-  btn.addEventListener("pointerup", endDrag);
-  btn.addEventListener("pointercancel", endDrag);
-
-  // ── Keyboard ───────────────────────────────────────────────────────────────
-  btn.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== " " && e.key !== "Enter") return;
-    e.preventDefault();
-    if (e.key === "ArrowLeft")       requestLang("en");
-    else if (e.key === "ArrowRight") requestLang("he");
-    else                              requestLang(getActiveLang() === "he" ? "en" : "he");   // Space/Enter - simple toggle
-  });
-
-  // ── Re-settle across breakpoints ──────────────────────────────────────────
-  // --thumb-x is written in PIXELS, but the segment it points at is no longer
-  // one fixed size: style.css scales this switch down at ≤600px so the phone
-  // header row fits. Dragging a desktop window narrow therefore left the thumb
-  // parked at the old 42px offset against a 30px segment - hanging 12px off the
-  // end of its own track. Re-derive it from the live geometry instead.
-  // Skipped mid-drag: the pointer owns the thumb until it is released.
-  let resettleQueued = false;
-  addEventListener("resize", () => {
-    if (dragging || resettleQueued) return;
-    resettleQueued = true;
-    requestAnimationFrame(() => { resettleQueued = false; syncLangSwitchUI(getActiveLang()); });
-  }, { passive: true });
 }
 
 /* Boot entry point - runs once, at this module's top level (see the call at

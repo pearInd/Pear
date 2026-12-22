@@ -109,7 +109,9 @@ async function mount(dirname, env = {}) {
       ["GET",  "/widget/pear-widget.js"],
       ["GET",  "/widget/guide"],
       ["GET",  "/pear-logo.png"],
-      ["HEAD", "/Commercial_video_for_a_tech_fa.mp4"],
+      ["HEAD", "/favicon.ico"],
+      ["GET",  "/fitting-room/icons/app-icon.svg"],
+      ["HEAD", "/fitting-room/media/intro.mp4"],
     ];
     for (const [m, p] of PUBLIC) {
       const r = await request(m, p);
@@ -163,7 +165,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "pear-allowlist-"));
 const put = (rel, text) => { const p = path.join(TMP, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
 put("server.js", "PRIVATE-SERVER");
 put("pear-logo.png", "PNG");
-put("Commercial_video_for_a_tech_fa.mp4", "MP4");
+put("favicon.ico", "ICO");
 put("fitting-room/index.html", '<html><head></head><body>SOURCE-INDEX<link href="style.css?v=1"><script type="module" src="app.js?v=1"></script><a href="#x">x</a></body></html>');
 put("fitting-room/app.js", "SOURCE-APP");
 put("fitting-room/config.js", "SOURCE-CONFIG");

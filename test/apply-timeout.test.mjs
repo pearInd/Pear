@@ -149,7 +149,7 @@ console.log("\n── §3 THE TIMEOUT BUYS ONE RECOVERY ──");
      flow. It is a TOAST, not a modal: the point of the recovery is that the shopper is
      told what is happening without the session being thrown away around them. */
   check("...having told the shopper what is happening, in one inline toast",
-    calls.toasts.length === 1 && /מרענן חיבור מדידה/.test(calls.toasts[0]),
+    calls.toasts.length === 1 && /מרעננים את החיבור/.test(calls.toasts[0]),
     JSON.stringify(calls.toasts));
   check("...and it is a toast, never a modal error - showCamError stays out of this path",
     !/showCamError/.test(block),
