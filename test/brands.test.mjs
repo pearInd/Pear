@@ -37,9 +37,8 @@ console.log("\n── §2 which brand an embed belongs to ──");
 const pick = (key, host, list = [FOX, OFF]) => { const r = resolveBrand(list, { key, host }); return r.ok ? r.brand.id : r.reason; };
 check("§2.1 key + its own domain", pick(FOX.public_key, "www.fox.co.il") === "b-fox");
 check("§2.2 key on another site is refused", pick(FOX.public_key, "thief.com") === "domain_not_allowed");
-check("§2.3 an embed with no brand key is matched by its domain", ["", undefined, "STORE_KEY", "TEST"].every((k) => pick(k, "fox.co.il") === "b-fox"));
-check("§2.4 ...only when exactly one brand has it", pick("", "fox.co.il", [FOX, { ...FOX, id: "b2" }]) === "ambiguous_domain" && pick("", "x.com") === "unknown_domain");
-check("§2.5 a wrong (rotated) pk_ key is refused, not re-matched by domain", pick("pk_old", "fox.co.il") === "unknown_key");
+check("§2.3 an embed with no brand key gets nothing, even on the brand's own domain", ["", undefined, null, 7, "STORE_KEY", "TEST"].every((k) => pick(k, "fox.co.il") === "missing_key"));
+check("§2.5 a wrong (rotated) pk_ key is refused", pick("pk_old", "fox.co.il") === "unknown_key");
 check("§2.6 an inactive brand gets no session", pick(OFF.public_key, "off.example") === "brand_inactive");
 check("§2.7 no Origin, no session", pick(FOX.public_key, "") === "no_origin");
 
@@ -60,7 +59,7 @@ console.log("\n── §4 the guard ──");
 /* A stand-in for the REST client: tables in memory, or a failure. */
 function world({ enforce, secret = SECRET, brands = [FOX, OFF], usage = 0, fail, hang } = {}) {
   const w = { t: T0, counted: [], logs: [], jobs: [], reads: 0 };
-  const answer = (data) => hang ? new Promise(() => {}) : Promise.resolve(fail ? { data: null, error: fail } : { data, error: null });
+  const answer = (data) => hang ? new Promise(() => {}) : Promise.resolve(fail || w.down ? { data: null, error: fail || { message: "down" } } : { data, error: null });
   const client = {
     from: (table) => {
       const q = { select: () => q, limit: () => q, eq: () => q, gte: () => q, in: () => q,
@@ -116,12 +115,30 @@ check("§4.1 the mode defaults to log", enforceMode() === "log" && enforceMode("
   check("§4.9 ...and this server's own calls count before the next read", a.out === "passed" && b.reason === "monthly_limit");
 }
 for (const [what, opts] of [
-  ["tables missing", { fail: { code: "PGRST205", message: "x" } }], ["database down", { fail: { message: "boom" } }],
-  ["database hanging", { hang: true }], ["no secret", { secret: "" }], ["a short secret", { secret: "abc" }],
+  ["tables missing", { fail: { code: "PGRST205", message: "x" } }], ["database down", { fail: { message: "boom" } }], ["database hanging", { hang: true }],
 ]) {
   const w = world({ enforce: "on", ...opts });
-  const a = await w.call(undefined), b = await w.call(tok);
-  check(`§4.10 on, ${what}: nobody is refused, and it is said in the log`, a.out === "passed" && b.out === "passed" && w.logs.length > 0, { a, b });
+  const none = await w.call(undefined), forgedTok = await w.call("bt1.a.b"), good = await w.call(tok);
+  check(`§4.10 on, ${what}: a signed token still passes, no token and a forged one do not`,
+    good.out === "passed" && none.code === 401 && forgedTok.reason === "bad_token" && w.logs.length > 0, { none, forgedTok, good });
+}
+for (const secret of ["", "abc"]) {
+  const a = await world({ enforce: "on", secret }).call(tok), b = await world({ secret }).call(tok);
+  check(`§4.11 on with ${secret ? "a short" : "no"} secret refuses everyone; log still passes`, a.code === 503 && a.reason === "not_configured" && b.out === "passed", { a, b });
+}
+{
+  const opts = { enforce: "on" }, w = world(opts), off = signBrandToken(OFF, SECRET, T0);
+  await w.call(tok); w.down = true;
+  w.t = T0 + 5 * 60e3; const known = await w.call(off);
+  w.t = T0 + 61 * 60e3; const later = await w.call(signBrandToken(OFF, SECRET, w.t));
+  check("§4.12 the database fails later: the last list still refuses an inactive brand, for an hour", known.reason === "brand_inactive" && later.out === "passed", { known, later });
+}
+{
+  const w = world({ enforce: "on" }); let out;
+  const res = { set() {}, status(c) { this.c = c; return this; }, json() { out = this.c; } }, run = w.svc.guard("otp", { count: false });
+  await run({ headers: {} }, res, () => { out = "passed"; }); const none = out;
+  await run({ headers: { "x-pear-brand": tok } }, res, () => { out = "passed"; });
+  check("§4.13 a route guarded without counting refuses the same way and counts nothing", none === 401 && out === "passed" && !w.counted.length);
 }
 
 console.log("\n── §5 the real server ──");
@@ -159,7 +176,9 @@ console.log("\n── §5 the real server ──");
     const ask = (key, origin) => on("/api/brand-session", { method: "POST", body: { key }, headers: origin ? { Origin: origin } : {} });
     const s = await ask(FOX.public_key, "https://www.fox.co.il"), sj = await s.json();
     check("§5.1 /api/brand-session answers the store's own page, readable cross-origin", s.status === 200 && sj.ok && sj.expires_in === 1800 && s.headers.get("access-control-allow-origin") === "*", sj);
-    check("§5.2 ...an embed with no key by its domain, and not another site", (await (await ask("", "https://fox.co.il")).json()).ok && (await ask(FOX.public_key, "https://thief.com")).status === 403);
+    const no = await Promise.all([["", "https://fox.co.il"], ["TEST", "https://fox.co.il"], [FOX.public_key, "https://thief.com"], [FOX.public_key, ""], [FOX.public_key, "https://platform.pear-ai.io"]]
+      .map(async ([k, o]) => { const r = await ask(k, o); return r.status === 403 && (await r.json()).enforced === true; }));
+    check("§5.2 ...nobody else: no key, another key, another site, no site; and says the room is closed", no.every(Boolean), no);
     const pre = await on("/api/classify-images", { method: "OPTIONS", headers: { Origin: "https://fox.co.il", "Access-Control-Request-Headers": "x-pear-brand" } });
     check("§5.3 the browser may send X-Pear-Brand from the store's page", pre.status === 204 && /x-pear-brand/i.test(pre.headers.get("access-control-allow-headers")));
 
@@ -182,16 +201,24 @@ console.log("\n── §5 the real server ──");
     check("§5.5 ...and lets a call with one through", passed.every(Boolean), passed);
     check("§5.6 log: none refuses anything", logged.every(Boolean), logged);
     check("§5.7 each route is counted as its own kind", counted.slice().sort().join() === ROUTES.map((r) => r[2]).sort().join(), counted);
-    const csp = async (q) => (await on("/fitting-room/" + q)).headers.get("content-security-policy");
-    check("§5.8 the room page: a valid token narrows who may frame it, anything else keeps today's policy",
-      (await csp("?brand_token=" + sj.token)) === "frame-ancestors https://fox.co.il https://*.fox.co.il"
-      && (await csp("")) === "frame-ancestors *" && (await csp("?brand_token=junk")) === "frame-ancestors *" && (await csp("?brand_token=a&brand_token=b")) === "frame-ancestors *");
+    const room = async (srv, q, path = "/fitting-room/") => { const r = await srv(path + q), t = await r.text(); return { code: r.status, room: /app\.js/.test(t), csp: r.headers.get("content-security-policy") }; };
+    const mine = await room(on, "?brand_token=" + sj.token);
+    check("§5.8 the room page opens with a valid token, for that brand's domains only", mine.code === 200 && mine.room && mine.csp === "frame-ancestors https://fox.co.il https://*.fox.co.il", mine);
+    const shut = await Promise.all(["", "?brand_token=junk", "?brand_token=a&brand_token=b", "?pear_debug=x", "?brand_token=" + signBrandToken(OFF, SECRET), "?brand_token=" + signBrandToken(FOX, SECRET, Date.now() - 31 * 60e3)]
+      .flatMap((q) => ["/fitting-room", "/fitting-room/", "/fitting-room/index.html", "/Fitting-Room/index.html"].map((p) => room(on, q, p))));
+    check("§5.8b ...and is closed to everything else, however it is spelled", shut.every((r) => r.code >= 401 && !r.room), shut);
+    const html = await Promise.all(["/fitting-room//index.html", "/fitting-room/./index.html", "/fitting-room/%69ndex.html", "/fitting-room/index", "/fitting-room/index/", "/fitting-room//", "/FITTING-ROOM//index.html", "/widget/../fitting-room/index.html", "/widget/%2e%2e/fitting-room/index.html", "/widget/..%2ffitting-room/index.html", "//fitting-room/index.html", "/fitting-room/INDEX.html", "/"].map((p) => room(on, "", p)));
+    check("§5.8c ...by any other path to the page", html.every((r) => !r.room), html);
+    check("§5.8c2 ...while its files still load", (await on("/fitting-room/app.js")).status === 200 && (await on("/fitting-room/style.css")).status === 200);
+    check("§5.8d log: the room opens as before", (await room(log, "")).room);
+    const otp = await on("/api/send-otp", { method: "POST", body: {} });
+    check("§5.8e the code email is behind it too", otp.status === 401 && (await otp.json()).error === "brand_refused");
     down = true;
     const cold = await start("on");
-    const r = await cold("/api/garment-box", {});
-    const nb = await cold("/api/brand-session", { method: "POST", body: { key: "" }, headers: { Origin: "https://fox.co.il" } });
-    check("§5.9 tables not created yet: 'on' refuses nobody, and the session route says so quietly",
-      (await r.json()).error !== "brand_refused" && nb.status === 200 && (await nb.json()).reason === "unavailable");
+    const r = await cold("/api/garment-box", {}), t = await cold("/api/garment-box", { headers: { "X-Pear-Brand": sj.token } });
+    const nb = await (await cold("/api/brand-session", { method: "POST", body: { key: FOX.public_key }, headers: { Origin: "https://fox.co.il" } })).json();
+    check("§5.9 no database: no new sessions and no way in without one; a token already signed still works",
+      r.status === 401 && (await t.json()).error !== "brand_refused" && nb.reason === "unavailable" && nb.enforced === true, nb);
   } catch (e) { check("§5 the server runs", false, String(e?.stack || e)); }
   finally { servers.forEach((c) => c.kill()); db.close(); db.closeAllConnections?.(); }
 }
@@ -238,7 +265,7 @@ console.log("\n── §6 the widget ──");
   {
     const { w, log, open } = await page({ session: () => Promise.reject(new Error("offline")) });
     const src = (await open())?.src || "";
-    check("§6.3 no token: the room opens and the classifier runs, exactly as today", src.includes("/fitting-room/") && !src.includes("brand_token") && log.classify[0] === "-", log);
+    check("§6.3 no answer: the room is still asked for and the classifier runs, exactly as today", src.includes("/fitting-room/") && !src.includes("brand_token") && log.classify[0] === "-", log);
     w.close();
   }
   {
@@ -250,11 +277,11 @@ console.log("\n── §6 the widget ──");
   {
     let land; const late = new Promise((r) => { land = r; });
     const { w, open } = await page({ session: (n) => (n === 1 ? late.then(() => ok("LATE")) : ok("NEW")) });
-    const frame = await open(), sent = [];
-    frame.contentWindow.postMessage = (d, target) => sent.push([d.type, d.token, target].join(" "));
-    frame.dispatchEvent(new w.Event("load")); land(); await tick();
+    const frame = await open(), sent = [], before = frame.getAttribute("src");
+    land(); await tick();
+    check("§6.5 pressed before the token: the room waits for it and opens with it", !before && /[?&]brand_token=LATE$/.test(frame.src), { before, src: frame.src.slice(-40) });
     const base = new URL(frame.src).origin;
-    check("§6.5 a token that lands after the room opened is posted to it, to our origin only", sent.includes(`PEAR_BRAND_TOKEN LATE ${base}`), sent);
+    frame.contentWindow.postMessage = (d, target) => sent.push([d.type, d.token, target].join(" "));
     const ask = (origin, source) => w.dispatchEvent(new w.MessageEvent("message", { data: { type: "PEAR_BRAND_TOKEN_REQUEST" }, origin, source }));
     const n = sent.length;
     ask("https://evil.com", frame.contentWindow); ask(base, w); await tick();
@@ -263,6 +290,22 @@ console.log("\n── §6 the widget ──");
     check("§6.7 ...the room's own request is answered with a fresh one", sent.at(-1) === `PEAR_BRAND_TOKEN NEW ${base}`, sent);
     w.close();
   }
+
+  const refuse = (enforced) => () => Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({ ok: false, reason: "missing_key", enforced }) });
+  const shut = await page({ session: refuse(true), key: "" });
+  const gone = () => !shut.w.document.querySelector(".pear-widget-btn, iframe");
+  const first = gone();
+  shut.w.document.body.appendChild(shut.w.document.createElement("p")); shut.w.__pearReinject(); await tick(80);
+  check("§6.8 a page the enforcing server refuses has no button, and none comes back", first && gone());
+  shut.w.close();
+  const open = await page({ session: refuse(false), key: "" });
+  check("§6.9 ...while in log mode it opens at once, as before", /fitting-room/.test((await open.open())?.src || ""));
+  open.w.close();
+  let land; const late = new Promise((r) => { land = r; });
+  const mid = await page({ session: () => late.then(refuse(true)) });
+  await mid.open(); land(); await tick(30);
+  check("§6.10 refused after the press: no room is ever asked for", !(mid.w.document.querySelector("iframe")?.getAttribute("src")) || !mid.w.document.querySelector(".pear-widget-btn"));
+  mid.w.close();
 }
 
 console.log("\n── §7 the room ──");
@@ -288,8 +331,8 @@ console.log("\n── §7 the room ──");
   check("§7.4 ...never more than one", (await r.brandFetch("/x")).status === 401 && r.calls.length === 2);
   r = room({ statuses: [401], answer: { token: "EVIL", from: {} } });
   check("§7.5 a token from anyone but the store page is ignored; the refusal comes back", (await r.brandFetch("/x")).status === 401 && r.calls.length === 1);
-  const costly = [...APP.matchAll(/([\w$ ="?:()]*?)\(\s*(?:TOKEN_ENDPOINT, \{|`\$\{location\.origin\}\/api\/(?:body-estimate|photo-tryon|classify-garment|garment-category|garment-box|garment-fit))/g)].map((x) => x[1]);
-  check("§7.6 every costly call in the room goes through it", costly.length === 8 && costly.every((c) => /brandFetch/.test(c)), costly);
+  const costly = [...APP.matchAll(/([\w$ ="?:()]*?)\(\s*(?:TOKEN_ENDPOINT, \{|`\$\{location\.origin\}\/api\/(?:body-estimate|photo-tryon|classify-garment|garment-category|garment-box|garment-fit)|"\/api\/send-otp")/g)].map((x) => x[1]);
+  check("§7.6 every costly call in the room goes through it", costly.length === 10 && costly.every((c) => /brandFetch/.test(c)), costly);
 }
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passing");

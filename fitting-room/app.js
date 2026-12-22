@@ -16885,7 +16885,7 @@ async function resendOtp() {
   const btn = $("btn-resend-otp");
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch("/api/send-otp", {
+    const res = await (typeof brandFetch === "function" ? brandFetch : fetch)("/api/send-otp", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ email, name }),
@@ -16958,7 +16958,7 @@ async function submitIdentity() {
   if (btn) btn.disabled = true;
 
   try {
-    const res = await fetch("/api/send-otp", {
+    const res = await (typeof brandFetch === "function" ? brandFetch : fetch)("/api/send-otp", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ email, name }),
