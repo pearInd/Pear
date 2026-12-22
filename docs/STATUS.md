@@ -69,11 +69,11 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 ## Waiting on you (manual steps)
 
 **Brand keys (2026-12-22), in this order:**
-- [ ] Run `archive/supabase_setup_v17.sql` in the APP Supabase project (additive: two tables, one function).
-- [ ] Set `BRAND_TOKEN_SECRET` (32+ random characters) on the Pear Vercel project; leave `BRAND_ENFORCE` unset (= log).
-- [ ] Approve merging the branch in both repos, then create a brand with its domains for every store that runs the widget - and for PEAR's own demo pages.
+- [x] `archive/supabase_setup_v17.sql` ran on 2026-12-22 (project `jyhilack…`, which had been paused and was resumed first).
+- [x] `BRAND_TOKEN_SECRET` set on the Vercel project `pear` (production + preview). `BRAND_ENFORCE` is unset (= log).
+- [x] Merge approved 2026-12-22: Pear PR 16, pear-admin PR 3 (which also closes pear-admin's own unguarded copies of the costly routes with 410).
+- [ ] Create a brand with its domains for every store that runs the widget - and for PEAR's own demo pages.
 - [ ] After a few days of `[brand] log: ... would be refused` lines with no real store in them: `BRAND_ENFORCE=on`.
-- [ ] Decide about pear-admin's own `/api/realtime-token`, `/api/tryon` and `/api/classify-images`: old copies with no brand guard.
 
 
 - [x] **The new render-engine key in Vercel (2026-11-24)** — updated by you at 17:12 (Production + Preview); live with 9c4769a.
