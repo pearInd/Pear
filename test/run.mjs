@@ -454,6 +454,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const SUITES = [
+  ["brands", "./brands.test.mjs"],
   ["url-identity", "url-identity.test.mjs"],
   ["url-identity-widget", "url-identity-widget.test.mjs"],
   ["view-resolution", "view-resolution.test.mjs"],
@@ -590,6 +591,7 @@ const PARSE_TARGETS = [
   ["fitting-room/app.js", "../fitting-room/app.js"],
   ["widget/pear-widget.js", "../widget/pear-widget.js"],
   ["server.js", "../server.js"],
+  ["fitting-room/brand-token.js", "../fitting-room/brand-token.js"],
   ["scanner/scan-store.js", "../scanner/scan-store.js"],
 ];
 process.stdout.write(`\n─── parse preflight ${"─".repeat(45)}\n`);

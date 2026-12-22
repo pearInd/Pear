@@ -36,6 +36,7 @@
     "@decartai/sdk": "0.1.5",
     "@google/genai": "^2.13.0",
     "@supabase/supabase-js": "^2.108.2",
+    "@vercel/functions": "^4.0.7",
     "dotenv": "^16.6.1",
     "express": "^4.21.2",
     "googleapis": "^144.0.0",

@@ -42,6 +42,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 
 | Workstream | Stage | Where |
 |---|---|---|
+| Per-brand keys, allowed domains, usage limits (2026-12-22, CLAUDE.md §2.47) | in progress - code and tests done on the branch, **not merged, nothing live**. Yours, in order: run `pear-admin/supabase_setup_v11.sql` in the APP project; set `BRAND_TOKEN_SECRET` (32+ random characters) in the Pear project on Vercel; approve the merges; create a brand per store (and for the marketing/demo site); read the logs in `log` mode; only then `BRAND_ENFORCE=on` | `claude/project-thread-a5x5tq` (Pear + pear-admin) |
 | Children's sizing (kids/adult guard) | done (core); follow-ups open | main |
 | Other colours when the size is sold out (FOX) | merged to main 2026-11-26 on your "מזג", inside [PR #10](https://github.com/pearInd/Pear/pull/10) (the combined branch you tested carried this branch up to `5551984`); no Worker deploy needed (no `lib/` change). CLAUDE.md §7.33 | main |
 | Suggested size when no exact size fits (183/73 "no size" report) | merged ([PR #2](https://github.com/pearInd/Pear/pull/2), `d69562d`); follow-up [PR #3](https://github.com/pearInd/Pear/pull/3) (152/77 -> M; everyone between S and XXL gets a size); PR #4 (smaller than S -> suggested S); then a `wrangler deploy` | main + branch |

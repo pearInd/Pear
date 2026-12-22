@@ -49,6 +49,9 @@ import { promptTokenForRequest } from "./lib/prompt-token.js";
 /* The render engine behind our edge (2026-10-03): the token route answers with a SEALED ticket the edge
    opens (lib/rt-proxy.js) - the engine's key, its format and the model id never reach the page. */
 import { sealTicket } from "./lib/rt-proxy.js";
+/* Per-brand keys, allowed domains and usage counting (2026-12-22, CLAUDE.md §2.47). */
+import { waitUntil } from "@vercel/functions";
+import { createBrands, brandMode } from "./lib/brands.js";
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -150,6 +153,17 @@ const promptLimiter   = rateLimit({ windowMs: 60_000, max: 240 });  // wire prom
 const bodyEstimateLimiter = rateLimit({ windowMs: 60_000, max: 10 }); // height/weight from a photo - one model call per press
 const photoTryOnLimiter = rateLimit({ windowMs: 60_000, max: 6 });   // photo try-on - one image generation per photo
 
+/* ── Per-brand access (lib/brands.js, CLAUDE.md §2.47) ─────────────────────────────
+   brands.guard(kind) sits in front of every route that costs money. BRAND_ENFORCE: off,
+   log (default - counts and logs, blocks nobody) or on. waitUntil keeps the function
+   alive for a count that runs after the answer went out. */
+const brands = createBrands({
+  supabase, waitUntil,
+  mode: brandMode(process.env.BRAND_ENFORCE),
+  secret: process.env.BRAND_TOKEN_SECRET,
+});
+const brandSessionLimiter = rateLimit({ windowMs: 60_000, max: 60 });   // one per store tab per half hour
+
 /* ── CORS enforcement ────────────────────────────────────────────────────────
    The fitting room is PUBLICLY ACCESSIBLE to any anonymous visitor - no login
    or account is required. CORS is used solely to ensure API calls originate
@@ -195,8 +209,9 @@ const isOriginAllowed = (origin, reqHost) => {
    hit this same origin-lock 403 there too. /api/users/relink is the monthly
    re-auth's device-relink step (Case 3 - new device, email already
    registered) and runs from that same embedded identity-gate flow, so it
-   needs the identical bypass. */
-const PUBLIC_API_PATHS = new Set(["/classify-images", "/send-otp", "/verify-otp", "/users/relink"]);   // mount-relative (see app.use("/api", …) below)
+   needs the identical bypass. /api/brand-session is called by the widget from the
+   store page too, and does its own Origin check (lib/brands.js). */
+const PUBLIC_API_PATHS = new Set(["/classify-images", "/send-otp", "/verify-otp", "/users/relink", "/brand-session"]);   // mount-relative (see app.use("/api", …) below)
 
 app.use("/api", (req, res, next) => {
   const origin = req.headers.origin || "";
@@ -210,7 +225,7 @@ app.use("/api", (req, res, next) => {
   }
   res.header("Vary",                          "Origin");
   res.header("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Pear-Brand");
   res.header("Access-Control-Max-Age",       "600");
   res.header("X-Content-Type-Options",       "nosniff");
   res.header("Referrer-Policy",              "strict-origin-when-cross-origin");
@@ -390,8 +405,8 @@ async function mintToken(req, res) {
 /* ── Routes ──────────────────────────────────────────────────────────────── */
 function mountTokenRoute(p) {
   app.route(p)
-    .get(tokenLimiter, mintToken)
-    .post(tokenLimiter, mintToken)
+    .get(tokenLimiter, brands.guard("realtime"), mintToken)
+    .post(tokenLimiter, brands.guard("realtime"), mintToken)
     .all((_req, res) =>
       res.set("Allow", "GET, POST, OPTIONS").status(405).json({
         error:   "method_not_allowed",
@@ -403,6 +418,9 @@ function mountTokenRoute(p) {
 
 mountTokenRoute("/api/realtime-token");
 mountTokenRoute("/api/tryon");
+
+/* The widget, on the store page, trades its data-pear-key for a short-lived brand token. */
+app.post("/api/brand-session", brandSessionLimiter, brands.session);
 
 app.get("/api/health", (req, res) => {
   /* Public: says it is up. The engine, model and key source only for the support token (CLAUDE.md §2.11). */
@@ -945,7 +963,7 @@ app.post("/api/prompt", promptLimiter, (req, res) => {
    Always 200 except an unusable image (400): the browser treats every `ok: false` as
    "fill nothing", so the form stays as the shopper left it (CLAUDE.md §2.5).
    The photo is never stored or logged - only the outcome is. */
-app.post("/api/body-estimate", bodyEstimateLimiter, async (req, res) => {
+app.post("/api/body-estimate", bodyEstimateLimiter, brands.guard("body_estimate"), async (req, res) => {
   res.set("Cache-Control", "no-store");
   const request = sanitizeBodyEstimateRequest(req.body);
   if (!request.image) return res.status(400).json({ ok: false, reason: "bad_image" });
@@ -960,7 +978,7 @@ app.post("/api/body-estimate", bodyEstimateLimiter, async (req, res) => {
    for a full look). Response: { ok: true, image: data: URL, ms } or { ok: false, reason }.
    Always 200 except an unusable request (400). The person photo is never stored or
    logged - only the outcome and the time are. */
-app.post("/api/photo-tryon", photoTryOnLimiter, async (req, res) => {
+app.post("/api/photo-tryon", photoTryOnLimiter, brands.guard("photo_tryon"), async (req, res) => {
   res.set("Cache-Control", "no-store");
   const request = sanitizePhotoTryOnRequest(req.body);
   if (!request.person || !request.garments.length) {
@@ -2681,7 +2699,7 @@ function isStaleClassification(cached, currentVersion) {
    age_group is the same Gemini call's SEPARATE verdict on whether the garment is
    kids' or adult clothing (see resolveAgeGroup) - cached and resolved alongside
    front/back, not a second model call. */
-app.post("/api/classify-images", classifyLimiter, async (req, res) => {
+app.post("/api/classify-images", classifyLimiter, brands.guard("classify_images"), async (req, res) => {
   console.log('[classify] Received images:', req.body.images);
   // Belt-and-suspenders alongside the PUBLIC_API_PATHS bypass in the shared /api
   // CORS middleware above (which already sets these for this path) - explicit
@@ -2689,7 +2707,7 @@ app.post("/api/classify-images", classifyLimiter, async (req, res) => {
   // that middleware never changing.
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Pear-Brand");
 
   const images = Array.isArray(req.body?.images)
     ? req.body.images.filter((u) => typeof u === "string" && u)
@@ -3015,10 +3033,10 @@ app.post("/api/classify-images", classifyLimiter, async (req, res) => {
    and a `source` saying why, because the client treats this as an ENHANCEMENT and falls
    back to the tiers it already has. Making a shopper wait on (or fail over) a size
    recommendation is a worse bug than the one this closes - CLAUDE.md §2.5. */
-app.get("/api/garment-category", classifyLimiter, async (req, res) => {
+app.get("/api/garment-category", classifyLimiter, brands.guard("garment_category"), async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Pear-Brand");
 
   const imageUrl = typeof req.query?.image_url === "string" ? req.query.image_url.trim() : "";
   if (!imageUrl || !/^https?:\/\//i.test(imageUrl)) {
@@ -3144,7 +3162,7 @@ const _garmentBoxMemo = new Map();   // `${canonical}|${region}` -> { at, body }
 const GARMENT_BOX_MEMO_MS = 24 * 60 * 60 * 1000;
 const GARMENT_BOX_MEMO_MAX = 500;
 
-app.get("/api/garment-box", classifyLimiter, async (req, res) => {
+app.get("/api/garment-box", classifyLimiter, brands.guard("garment_box"), async (req, res) => {
   const imageUrl = typeof req.query?.image_url === "string" ? req.query.image_url.trim() : "";
   const region = req.query?.region === "bottom" ? "bottom" : "top";
   if (!imageUrl || imageUrl.length > 2048 || !/^https?:\/\//i.test(imageUrl)) {
@@ -3197,7 +3215,7 @@ app.get("/api/garment-box", classifyLimiter, async (req, res) => {
    table's sentence. Cached like /api/garment-box: a verdict in this instance's memory and at the CDN, never an error. */
 const _garmentFitMemo = new Map();   // `${version}|${canonical}` -> { at, body }
 
-app.get("/api/garment-fit", classifyLimiter, async (req, res) => {
+app.get("/api/garment-fit", classifyLimiter, brands.guard("garment_fit"), async (req, res) => {
   const imageUrl = typeof req.query?.image_url === "string" ? req.query.image_url.trim() : "";
   if (!imageUrl || imageUrl.length > 2048 || !/^https?:\/\//i.test(imageUrl)) {
     return res.status(400).json({ error: "missing_image_url", message: "image_url: an http(s) URL is required." });
@@ -3234,10 +3252,10 @@ app.get("/api/garment-fit", classifyLimiter, async (req, res) => {
   return res.json(body);
 });
 
-app.post("/api/classify-garment", classifyLimiter, async (req, res) => {
+app.post("/api/classify-garment", classifyLimiter, brands.guard("classify_garment"), async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Pear-Brand");
 
   const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 300) : "";
   if (!title) {
@@ -3338,6 +3356,9 @@ app.all("/api/*", (req, res) => {
   console.warn(`[api] 404 - no route matched: ${req.method} ${req.originalUrl}`);
   res.status(404).json({ error: "not_found", message: `No API route for ${req.method} ${req.path}` });
 });
+
+/* A room opened with a valid brand token may be framed by that brand's sites only. */
+app.get(["/fitting-room", "/fitting-room/", "/fitting-room/index.html"], brands.frame);
 
 /* ── Public roots: the shipped build, or the source ─────────────────────────
    Everything from here to the "Start (local only" banner decides what a browser can

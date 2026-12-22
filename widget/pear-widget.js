@@ -107,6 +107,60 @@
 
   var STORE_KEY = (script && script.getAttribute("data-pear-key")) || "";
 
+  /* ── BRAND SESSION (2026-12-22, CLAUDE.md §2.47) ────────────────────────────────────
+     The store's key is traded for a short-lived brand token (POST /api/brand-session: the
+     server checks the key and this page's Origin). The token goes on the room's URL and on
+     the classify call; the room asks here again (PEAR_BRAND_TOKEN_REQUEST) when its own is
+     missing or about to run out. Asked for when the button goes up, kept in this tab's
+     sessionStorage - so one request per tab per half hour, not one per product page.
+     No token (an unregistered store, a network failure) changes nothing here: the room
+     opens as always, and the server alone decides what an unsigned call may do. */
+  var BRAND_STORE = "pear_brand_session:" + PEAR_BASE + ":" + STORE_KEY;
+  var BRAND_WAIT_MS = 1500;               // the longest a classify call waits for its token
+  var BRAND_REFUSED_MS = 5 * 60 * 1000;   // a store that is not registered is asked again after this
+  var _brand = null, _brandJob = null;    // { token, until } - until: when to ask again (ms)
+  try { _brand = JSON.parse(w.sessionStorage.getItem(BRAND_STORE) || "null"); } catch (_) {}
+
+  function brandFresh() {
+    return !!_brand && typeof _brand.token === "string" && _brand.until > Date.now();
+  }
+  function brandToken() { return brandFresh() ? _brand.token : ""; }
+
+  /* Resolves the token, or "" - never rejects. */
+  function brandSession() {
+    if (brandFresh()) return Promise.resolve(_brand.token);
+    if (_brandJob) return _brandJob;
+    var request;
+    try {
+      request = Promise.resolve(fetch(PEAR_BASE + "/api/brand-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: STORE_KEY })
+      }));
+    } catch (e) { request = Promise.reject(e); }
+    _brandJob = request.then(function (r) {
+      if (!r.ok) throw new Error("brand-session HTTP " + r.status);
+      return r.json();
+    }).then(function (data) {
+      var token = (data && typeof data.token === "string") ? data.token : "";
+      _brand = { token: token,
+        until: token ? Number(data.exp) * 1000 - 2 * 60 * 1000 : Date.now() + BRAND_REFUSED_MS };
+      try { w.sessionStorage.setItem(BRAND_STORE, JSON.stringify(_brand)); } catch (_) {}
+      return token;
+    }).catch(function (e) {
+      console.warn("[PEAR widget] brand session unavailable:", e && e.message);
+      _brand = { token: "", until: Date.now() + 30 * 1000 };   // this page only
+      return "";
+    }).then(function (token) { _brandJob = null; return token; });
+    return _brandJob;
+  }
+  function brandSessionSoon() {
+    if (brandFresh()) return Promise.resolve(_brand.token);
+    return Promise.race([brandSession(), new Promise(function (r) {
+      setTimeout(function () { r(""); }, BRAND_WAIT_MS);
+    })]);
+  }
+
   /* SUPPORT VIEW FROM A STORE PAGE. data-pear-debug="<PEAR_DEBUG_TOKEN>" on the embed opens
      the room in the support view (CLAUDE.md §2.11: the source room, every [PEAR] log line)
      with the orientation trace on (orient_debug=1: the swap timeline - dispatch yaw, send,
@@ -3060,9 +3114,10 @@
     var endpoint = PEAR_BASE + "/api/classify-images";
     var scrapedBack = (hint && hint.back) || "";
     var hostSizeRunType = classifySizeRunType(extractHostSizes());
-    return fetch(endpoint, {
+    return brandSessionSoon().then(function (token) { return fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: token ? { "Content-Type": "application/json", "X-Pear-Brand": token }
+        : { "Content-Type": "application/json" },
       body: JSON.stringify({
         images: urls,
         front_image_url: (hint && hint.front) || urls[0] || "",
@@ -3077,7 +3132,7 @@
            confidently-read run. */
         size_run_type: hostSizeRunType !== "unknown" ? hostSizeRunType : undefined
       })
-    }).then(function (r) {
+    }); }).then(function (r) {
       if (!r.ok) throw new Error("classify-images HTTP " + r.status);
       return r.json();
     }).then(function (data) {
@@ -3241,6 +3296,16 @@
     iframe.contentWindow.postMessage(msg, PEAR_BASE);
   }
 
+  /* The room asks for a brand token when its own is missing or about to run out. */
+  w.addEventListener("message", function (e) {
+    if (!activeIframe || e.source !== activeIframe.contentWindow || e.origin !== PEAR_BASE) return;
+    if (!e.data || e.data.type !== "PEAR_BRAND_TOKEN_REQUEST") return;
+    var room = e.source;
+    brandSession().then(function (token) {
+      try { room.postMessage({ type: "PEAR_BRAND_TOKEN", token: token }, PEAR_BASE); } catch (_) { /* torn down */ }
+    });
+  });
+
   function openModal(garment) {
     closeModal(); // never stack two modals
 
@@ -3346,6 +3411,9 @@
       (REQUIRE_BOTH_VIEWS ? "&require_both_views=1" : "") +
       (DEMO_GATE ? "&demo_gate=1" : "") +
       (STORE_KEY ? "&pear_key=" + encodeURIComponent(STORE_KEY) : "") +
+      /* The brand token (BRAND SESSION above); "pending" tells the room one may still come. */
+      (brandToken() ? "&pear_brand=" + encodeURIComponent(brandToken())
+        : _brandJob ? "&pear_brand_pending=1" : "") +
       (DEBUG_TOKEN ? "&pear_debug=" + encodeURIComponent(DEBUG_TOKEN) + "&orient_debug=1" : "") +
       /* Tells the fitting room to skip registration + apply the one-time lock -
          see the "demo mode" block above. Only ever set for the marketing-site
@@ -3935,6 +4003,7 @@
          no extra guard is needed inside the handler below. */
       lockButton(btn);
     } else {
+      brandSession();   // ready by the time the shopper clicks (BRAND SESSION)
       btn.addEventListener("click", function (e) {
         e.preventDefault();
         e.stopPropagation();

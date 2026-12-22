@@ -1573,6 +1573,21 @@ answered a cache HIT in 3.4s (/api/health 0.33s).
   engine refused every session 2026-10-13 17:16Z to ~09:00Z 10-14 (1011 through the edge, every product) and has worked
   since; the edge maps the engine's policy close (1008) to 1011, which hides the reason - a Worker change.
 
+### 2.47 Per-brand keys, allowed domains and usage (2026-12-22)
+The costly routes (render token, photo try-on, body estimate, every classifier) used to answer anyone: the CORS gate always
+passes, because the room calls its own host. `lib/brands.js` now stands in front of them; the rows are managed in pear-admin
+("מותגים"), the tables are `pear-admin/supabase_setup_v11.sql` (APP project).
+- **The flow:** the widget, on the store page, trades `data-pear-key` for a signed 30-minute token (`POST /api/brand-session`; the
+  browser writes the Origin) -> `?pear_brand=` on the room's URL -> `fitting-room/brand-token.js` puts it on the guarded calls as
+  `X-Pear-Brand`. An embed with no `pk_` key passes when its Origin is covered by exactly one brand, so today's embeds need no edit.
+- **`BRAND_ENFORCE`** off | log (default) | on. `log` counts and logs and never blocks or delays; `on` refuses a missing/bad token, an
+  inactive brand, or one over `monthly_limit` (all kinds together, UTC month). `BRAND_TOKEN_SECRET` >= 32 characters; without it no token
+  is issued, and `on` refuses everyone. A database that does not answer never blocks a valid token (§2.5).
+- **A new costly route** needs `brands.guard("<kind>")` in server.js AND its path in `brand-token.js`'s `GUARDED` (`brands` §5.1 compares them).
+- **Not Authorization:** that header would bypass the CDN cache of /api/garment-box and /api/garment-fit. A CDN hit is not counted - it cost nothing.
+- **Limits, stated:** a script outside a browser can forge an Origin and spend that brand's quota (`monthly_limit` bounds it). Callers with
+  no widget (`scanner/pregen-backs.js`, a room opened directly) carry no token and are refused in `on`.
+
 ## 3. Cross-file lockstep
 
 These have **no shared module system**. Copies must be edited together, in the
@@ -1590,6 +1605,8 @@ same commit. Whichever is wrong is the one that wins.
 | `srcset` parsing (split on whitespace, never on `,`) | `pear-widget.js: largestFromSrcset` ↔ `scan-store.js: largestFromSrcset` |
 | Decorative-image keyword list | `pear-widget.js: EXCLUDE_SRC` ↔ `scan-store.js: EXCLUDE_IMG_SRC` |
 | Trust-tiered exclusion + name corroboration | `isExcludedSrc` / `nameEchoesProduct` in `pear-widget.js` ↔ `scan-store.js` |
+| Brand domain matching | `lib/brand-domains.js` ↔ pear-admin `lib/brand-domains.js`, byte for byte (`brands` §1.9) |
+| Costly routes | `server.js: brands.guard(...)` ↔ `fitting-room/brand-token.js: GUARDED` (`brands` §5.1) |
 | Raw size-chart wire (`raw;` + candidate tables, U+001C–U+001F separators) | `pear-widget.js: encodeRawSizeChart` ↔ `lib/sizing.js: decodeRawSizeChart` (`size-chart-overlay` §4 round-trips it) |
 | Size-chart sanity clamps (cm) | `lib/sizing.js: SIZE_CHART_CLAMPS` (the reader, per column) ↔ `lib/sizing.js: STORE_CHART_CLAMPS` (the overlay) ↔ `lib/store-size-charts.js: STORE_CHART_CLAMPS` (stored charts, re-applied per read) ↔ `scanner/size-chart-reader.src.js: SIZE_CHART_CLAMPS` (the scanner's reader) |
 | Size-token plausibility (`isPlausibleSizeToken`, `SIZE_TOKEN_ALPHA_RE`) | `pear-widget.js` (the size-list scrape; copied into the generated scanner parser) ↔ `lib/sizing.js` (the chart reader) |
