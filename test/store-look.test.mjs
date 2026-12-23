@@ -9,10 +9,11 @@ const HTML = `<!doctype html><html lang="he" dir="rtl"><head><meta property="og:
 <form action="/cart/add"><button name="add" type="submit" style="background-color: rgb(0, 0, 0); font-family: Rubik-Regular">הוסף לעגלה</button></form>
 <form action="/cart"><button name="checkout" type="submit">לתשלום</button></form></body></html>`;
 
-async function run(answer, attrs = "") {
+async function run(answer, attrs = "", { saved, delay = 0 } = {}) {
   const dom = new JSDOM(HTML, { url: "https://shop.test/products/a", runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
-  w.fetch = (u) => Promise.resolve({ ok: true, json: () => Promise.resolve(String(u).includes("brand-session") ? answer : {}) });
+  w.fetch = (u) => new Promise((res) => setTimeout(() => res({ ok: true, json: () => Promise.resolve(String(u).includes("brand-session") ? answer : {}) }), String(u).includes("brand-session") ? delay : 0));
+  if (saved) w.sessionStorage.setItem("pear_brand_token:pk_" + "a".repeat(32), JSON.stringify(saved));
   w.console.log = w.console.warn = () => {};
   const tag = w.document.createElement("script");
   tag.setAttribute("src", "https://app.pear-ai.io/widget/pear-widget.js");
@@ -20,10 +21,10 @@ async function run(answer, attrs = "") {
   for (const [k, v] of attrs) tag.setAttribute(k, v);
   Object.defineProperty(w.document, "currentScript", { configurable: true, get: () => tag });
   w.eval(src);
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, delay ? 20 : 300));   // delay: press before the pass lands
   const buttons = w.document.querySelectorAll(".pear-widget-btn");
   buttons[0]?.click();
-  await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 100 + delay));
   const frame = w.document.querySelector("iframe");
   const out = { buttons: buttons.length, style: buttons[0]?.style, url: frame ? new URL(frame.src).searchParams : null };
   w.close();
@@ -42,5 +43,9 @@ const tagged = await run(session("#e21836"), [["data-pear-theme", "fox"]]);
 ok(tagged.url.get("theme") === "fox" && !tagged.url.get("theme_primary"), "an attribute on the tag wins");
 const none = await run({ ok: false, reason: "missing_key", enforced: false });
 ok(!none.url.get("theme_primary") && none.style.border === "", "no token: no theme");
+const stale = await run(session("#e21836"), "", { saved: { t: "bt1.old.pass", e: Date.now() + 1500000 } });
+ok(stale.url.get("theme_primary") === "#e21836", "a saved pass with no colour is asked again, never themed black: " + stale.url.get("theme_primary"));
+const early = await run(session("#e21836"), "", { delay: 300 });
+ok(early.url?.get("theme_primary") === "#e21836", "a press before the pass lands still opens themed: " + early.url?.get("theme_primary"));
 console.log(`store-look: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
