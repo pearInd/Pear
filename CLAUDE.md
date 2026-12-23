@@ -36,6 +36,10 @@ lookAnchorPrompt() →  full-look path only (both slots filled)
 
 `COMPOSITE_DEFAULT = false`.
 
+**Since 2026-12-23 every session asks with `test: true` and `hemEdge: true` (§7.39)**, so the wire also carries the garment's colour and
+lettering, the fit read from the photo, the hem line, the back named as the front and a V-neck called one. Wherever this file says "a TEST
+request only", read "every shopper's". `npm run trace:prompt` prints those words at its end, under THE SHOPPER'S WIRE.
+
 ### These are currently DEAD CODE relative to the wire
 
 `getFabricModifier()` · `getAnatomicalAnchor()` · `QUALITY_SUFFIX` ·
@@ -1811,6 +1815,7 @@ off (the side reading itself) - return-side's clip landings put two fast turns l
 window - one session later (r2). **Measured live, and raised to 700 the same day:** at 530, u2's FRONT went out on the side
 reading and landed ~0.1s after its send - a white panel on a chest already turning to the lens (4.30-4.44s); 700 sends it from
 the reading before. u3 (normal turn) and u4 (fast turn) at 700: the front clean on every frame.
+**Raised to 900 on 2026-10-18 (cc37cb9, the owner: "stronger angles, at once") and lowered to 430 on 2026-11-07 - §7.24.**
 
 ### 7.6 The back waits for the body it lands on (2026-10-17, u4)
 u4 (a 1.6x-speed turn, the output 1.18s behind the camera): BACK went out on the side reading (order -0.01),
@@ -2244,6 +2249,7 @@ turn; the return leg's rules send the FRONT 0.1-0.3s before the chest shows), wh
   real-engine measurement first: a 90-degree look and back, a normal and a fast 360, frame by frame. Not done - no credits approved.
 
 ### 7.24 The back at the front's size - "the shirt's length goes up and down during the turns" (2026-11-11, Layer B) - TEST SESSIONS ONLY, NOT YET MEASURED ON THE ENGINE
+**Every shopper's since 2026-12-23 (§7.39), no longer TEST only.**
 The owner's clip (a pink football jersey on terminalx, the turns themselves right): the hem at ~480px with the FRONT reference on
 the body, ~439 within one frame of the BACK landing (2.37 -> 2.40s), back down when the FRONT returned (3.27 -> 3.30s) - 13-15% of
 the shirt's length, at the two swaps and nowhere else. The store photos: the front a packshot whose garment box is 69% of the
@@ -2265,6 +2271,7 @@ numbers agree, the mechanism is not proven on the engine.
   merely the same on both sides - needs the engine's size-to-length response measured first (one garment at three sizes).
 
 ### 7.25 The fit read from the model's photo - "the belly looks too big at the start, as if I had a paunch" (2026-11-12, Layers A+B) - TEST SESSIONS ONLY, NOT YET MEASURED ON THE ENGINE
+**Every shopper's since 2026-12-23 (§7.39), no longer TEST only.**
 The owner, three TEST clips of the pink JUVENTUS jersey on terminalx (2026-11-11 15:20-15:21): the front of the first seconds
 drawn ballooned at the stomach; after the 360 the same front sat normally. His direction: "it has to be done by the model's
 photo" (asked, and chosen: READ the fit from the photo - not send the worn photo as the reference, which is §2.38's risk).
@@ -2342,6 +2349,7 @@ is the lever; replayed it would land ~70. Deployed: main dae5cc7, Worker 5364c65
 the two records over wss://rt.pear-ai.io/orient.
 
 ### 7.29 The garment's size in the reference - "the shirt starts huge and then settles" (2026-11-24, Layer B) - TEST SESSIONS ONLY, AN EXPERIMENT, NOT YET MEASURED ON THE ENGINE
+**Every shopper's since 2026-12-23 (§7.39), no longer TEST only.**
 The owner (three PEAK/Wings sessions 18:11-18:16 on the 11-12 turn, "the angles are good"): "the length keeps changing - at the start it's
 huge, then it settles; I want the garment's size and length not to change at all". Frame by frame (clips + records mwuw6uik..mwuwbmse):
 every session opens on a boxy tent-wide tee (hem out to the hands) for ~2.5s, then it narrows to the shirt the shopper keeps from the
@@ -2367,6 +2375,7 @@ the arms away from the body - so the engine's cold state is a likely part of it,
   change its size, the back print on the back only. Worse on any frame: off (`?ref_fit=0` is the old behaviour).
 
 ### 7.30 Triangle notches at the hem, the hem in the hand, consistency (2026-11-25, two 10:35 sessions, "angles and length good") 
+**Every shopper's since 2026-12-23 (§7.39), no longer TEST only.**
 - **The notches are invented.** All six store photos of the Wings tee (fox 1824132400) have a straight hem, front and back: no slit,
   notch or hole. The clips draw a triangle at the side of the hem while the BACK reference is on (second clip 3.6-6.0s). A TEST-only
   clause, `HEM_EDGE_LOCK` ("The hem is one straight continuous edge all around.", P.LOW, tops front and back; positive wording, no
@@ -2425,6 +2434,7 @@ re-opens the room on that product through `startTryOn()` (the PEAR button's clic
 - `color-alternatives` §4. NOT yet verified on fox.co.il itself: no access from here.
 
 ### 7.34 The shirt's colour through the turn - the rear photo a shade lower (2026-11-26, TEST sessions only) - NOT YET MEASURED ON THE ENGINE
+**Every shopper's since 2026-12-23 (§7.39), no longer TEST only.**
 "In the turn the colour changes and the light does not; make it smooth, touch nothing else."
 - **Measured (the owner's clip 20261126-175244, white NEW YORK tee, fox 1824110100, a lite-pose torso patch every 0.1s):** front
   199,182,166 (L184) before the turn, back 211,196,186 (L198), front after 194-199,175-184,168-170; it steps at the swaps. The
@@ -2440,6 +2450,7 @@ re-opens the room on that product through `startTryOn()` (the PEAR button's clic
   `ctx.ref` {did: "toned"}, the same patch measured. No better, or worse on any frame: remove.
 
 ### 7.35 The side triangles - the back names the front's garment (2026-11-25, TEST sessions only) - NOT YET MEASURED ON THE ENGINE
+**Every shopper's since 2026-12-23 (§7.39), no longer TEST only.**
 The owner: length consistent, and no triangle cuts at the sides ("like in the V-neck clip"); turns and the buffer untouched.
 - **Measured on that clip (record mwwd2vnf):** the slit stands at the side of the hem 2.8-3.7s, only while the BACK reference is
   on (sent 1.82, rendered 2.22; front 2.92 / 3.31; output ~0.9s behind). The product (fox 1919140100) has a straight hem in all
@@ -2540,6 +2551,105 @@ Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` u
   recoloured** - the owner's call the same day ("on FOX it stays black"); it was outlined red before the merge. Tag attributes
   still win; no token = as before.
   Submit buttons named checkout/update are not "add to cart". `store-look`.
+
+### 7.39 "The shirt suddenly became a button-up in the middle, and it jumps when I turn" - one room for everybody (2026-12-23, Layers A+B+C)
+The owner's 18:10 clip on FOX (the plain white V-neck 1919140100, no TEST record: a shopper's session). Frame by frame: a look to the side and
+back at 2.6-4.0s; from 3.9s an open, collared, buttoned shirt; it stayed so through the full turn to the end. Three causes, one of them ours twice:
+- **The fix that prevents it had been live, approved and then deleted.** §7.40/§7.41 (11-07: the BACK waits for the side of the body it lands
+  on, the return's floor 430) were measured, called "works perfectly" (97089a8), and went out with the blanket revert of 11-12 (0a04764, "main
+  back to the tree of 5a0cf16" - a tree older than both). Since then every BACK landed on a chest still facing the lens. Replayed on 179
+  recorded clips x 4 tick phases (the real measurement and engine): on the 123 cleanly tracked ones, turns with the back on a visible chest for
+  0.25s+ **211 of 492 -> 10**, the front on a back **159 -> 15**; the same share at 0.7x, 1.3x and 1.6x.
+- **Every improvement since 10-31 ran under the TEST key only.** The owner measured with TEST, approved what he saw, and a shopper never had it:
+  the garment's colour/lettering, the photo-read fit (§7.25), one garment size in both photos (§7.29 - "angles and length good"), the hem line
+  (§7.30), the rear's tone (§7.34), the back named as the front (§7.35). On 12-22 the store got a real key and his next session was a shopper's: the
+  back prompt still called a t-shirt a "shirt", and a rear photo with no neckline on a visible chest was drawn as one. **`fullRoom()` replaces
+  `traceEnabled()` in every rendering gate: one room for everybody; TEST only records.** `?pear_base=1` is the room without them. **RULE: never
+  gate a rendering change on the TEST key again** (`garment-facts` §6.2 fails) - a new idea gets its own URL switch, off for everyone.
+- **A swap lost to the cooldown.** The look's BACK and FRONT left the full turn's own BACK refused (1.5s). **THE BODY OUTVOTES THE LOCK**
+  (`bodyHoldsLock()`, lib/orient-engine.js, `?body_lock=0`): a decided swap the shoulder order agrees with passes the cooldown; a lock the body
+  contradicts on one coherent reading well past the side, or two past a lean, is corrected. The half turn arms the return too (§7.28's case).
+Also: the hem sentence is not spent on a top that opens in front (a button-down's hem is curved); **a V-neck is called one** (`neckAsTitled()`):
+"plain knit neckline" had the V-neck drawn round for its first 3.5s and turn into a V mid-measurement.
+- **Measured on the real engine** (the rig, FOX's key, a camera clip with a look to the side and then a full turn, the room built from this tree
+  against the test Worker): **r1**, the V-neck (my0dgh4b): a t-shirt on all 79 frames, no swap on the look, one BACK (-0.37, acked 350ms) and one
+  FRONT (287ms), a plain back, no side slit, the hem at the wrist throughout, 10 fps, no stall - and the round neckline above. **r2**, PEAK
+  (my0didrw): PEAK through the look and to the side (4.6s), the back print 4.8-5.7s only on the back, PEAK again from the three-quarter front
+  (5.9s), no size jump, no stall. **r3**, the V-neck with the neckline named (my0dmjn7): a V from the first frame; at 2.8s the engine closed the
+  session - **the render account ran out of credits** (`not allowed: the render account is out of credits`).
+- **NOT measured on the engine:** shorts, long pants, a long sleeve and a full look with this build, and the fast turn (r3 was cut before it). In
+  the room twin (real pose model and engine, a stand-in render) shorts, the hoodie, a 1.5x turn and a held look each send one BACK and one FRONT,
+  and the held look none.
+- Known limit: a mirrored pose reading on the way round (0.4% of readings) can still send the FRONT ~0.3s early; dropping such readings was tried on the
+  corpus and cost more true readings than it saved.
+- **Tests:** `body-lock` (the reported clip's own readings: the old rules reproduce the failure, the new send one BACK and one FRONT), `garment-facts`
+  §6-§7; `return-side` measures the landing rules with `body_lock=0`. `trace:prompt` ends with THE SHOPPER'S WIRE. **Needs a `wrangler deploy` first.**
+- The rig: `VideoFrame` on a clip in mid-seek threw and left the camera dead - skipped now; frames at 480 wide through the 8s window.
+
+### 7.40 The back holds to the side - the return's floor 900 -> 430 (2026-11-07, Layer C)
+"The back disappears too early." The owner's clip (record mw5o1vyb, PEAK, the feat/garment-kinds preview) read with the room's own
+lite pose model over every frame, lined up with the record's order readings: the back print from ~115 degrees (3.13s), gone at
+**~200** (4.03s) with the back still square to the lens, the FRONT's "PEAK" lettering drawn on the back to ~232, the side plain,
+PEAK on the chest from ~288. The FRONT went out on the first reading out of the deep back (o -0.80, ~220) at +50ms and reached
+camera frames from ~250ms BEFORE its send; mw5nc1gp the same (~205, -200ms).
+- **Cause: `REF_LAT_FLOOR_MS` 900** (app.js, cc37cb9). The projection plans the landing (lat - LAND_BASE_MS) after the send:
+  +370ms at 900, where a pre-uploaded reference lands ~0.2s before it on the owner's camera - ~0.6s of turn early.
+- **Which version held the back - the owner's clips, the same method:** 10-08 11:41 ("front and back work perfectly"; bytes per
+  swap, acks ~430 -> a lead of -100ms): ~235, the print sliding off the edge, plain side, PEAK ~303. 10-18 at 700: ~250 / ~218.
+  10-18 at 900: ~262 / ~213 / ~205. 11-07 at 900: ~205 / ~200. The front print appears at ~290-315 in every version - 900 gained
+  ~15-25 degrees of it and cost ~50-60 of back plus the front lettering on the back.
+- **430 = the 10-08 sessions' lead.** Replayed through lib/orient-engine.js (reproduces every recorded send within a few degrees)
+  on the 16 usable KV records of 11-01..11-07, landing = the body angle at send + each measured landing offset: the owner's camera
+  (-0.27..-0.10s) median 216 -> 264 degrees, before 230 49/64 -> 0/64, past 300 0 -> 1/64; every measured offset (incl. the rig's
+  0..+0.1) median 237 -> 273, before 230 41/112 -> 0/108, past 300 0 -> 19/108 - a late engine can land the front on a chest
+  coming round. `return-side` §3g replays the two 11-07 records (`test/return-side-floor.json`): at 900 each is its own record, at
+  the room's floor the FRONT goes out on a later reading (o >= -0.4); 900 fails it. Room only - no Worker deploy.
+- **The rig** (`scripts/rig/rig.mjs`): `--clip-from=<s>` and `--rate=<x>`; the clip is a Blob now - the routed response carried no
+  byte ranges, so a seek past 0 was silently ignored (n1's turn started late and its return fell after the 5s window).
+- **MEASURED on the real engine (3 rig sessions, PEAK, the white V-neck clip as the camera, the room built from this branch with
+  430 served by `--room-dir`):** n3 (record mw6x1bsi, a clean engine: 9 fps out, no stall, lag 1.2s) - FRONT on the projection at
+  o -0.36 (~249 degrees) +211ms; frame by frame: the back print from ~110 (2.50s) through the back view, sliding off the edge at the
+  return's side (3.30s), the side plain (3.40-3.50), PEAK back on the chest from the three-quarter front (3.80 on); no front lettering
+  on the back, no back print on the chest. n2 (mw5pgzqq, a degraded engine: 6 fps, lag 0.9 -> 2.0s, an 800ms tick gap, so FRONT went
+  out on the side reading): the same picture (the print off the edge at 3.71-3.81, PEAK from 4.10). n1 (mw5p6a5x): FRONT on o -0.34
+  (~250) +190ms, the back print on to at least ~245; its landing fell after the window (the rig's seek bug above). Seen, not
+  changed: the outbound early BACK (50 degrees, §7.4) leaves the chest plain from ~50 degrees to the side. Not yet measured: a fast
+  turn, and the owner's own camera.
+
+### 7.41 The chest keeps its print to the side - the outbound landing (2026-11-07, Layer C, lib/orient-engine.js)
+"Fix this part" - the owner, on rig n3's frames 1.80-2.20 (§7.40's verifying session): PEAK gone from a three-quarter chest,
+plain to the side. The same mechanism as the return: the early BACK fires on the first |yaw| reading past 50 (a body at 70-85
+degrees), and a pre-uploaded reference reaches camera frames 0.13-0.42s BEFORE its send - read off each clip with the pose
+model: mw5o1vyb -0.13, mw5nc1gp -0.32, n3 -0.42 (the render's lag 1.04 / 0.89 / 1.2s; roughly the lag minus ~0.9s). So PEAK left
+the chest at 41-65 degrees in every clip read (11-07 x3, 10-18 c06-c08; c07 drew an open shirt on the chest after it); the old
+200ms room delay (`?ref_back_delay=200`) moved one session to ~70-85 and not the other (10-18 c03 / c05).
+- **THE OUTBOUND LANDING (`makeEarlyTurnTrigger`, OUT_TARGET 105, OUT_LEAD_MS -100, OUT_PAST 0, OUT_STALE_MS 600):** mirrored
+  from THE LANDING, PROJECTED - on the FRONT leg, when the room sends the order and a pace, the early BACK goes out once the
+  order's own angle + the turn's speed x (the reading's age - 100ms) reaches 105, scheduled between readings (LEAD_SCHEDULE_MS),
+  and is HELD until then; held, it goes out at once on the first reading at or past the side (order <= 0; head out of frame, a
+  side view the world |yaw| confirms, OUT_SIDE_YAW 85 - a headless order keeps its counted sign) or when the order is 600ms stale,
+  and the pass-based PREDICTIVE BACK (after the side) is untouched. A re-arm square to the lens drops a hold. No order, no pace or
+  `?out_land=0`: the |yaw| fire exactly as before. Knob `out_land` in both ORIENT_KNOB_KEYS lists.
+- **A fixed lead, not the pace (rig n4, mw6y86ck):** the first cut led by (lat - LAND_BASE_MS) as the return does, and on a live
+  session it never engaged - the outbound BACK is the session's FIRST swap, and the pace the room sends then is its cold start's
+  (899ms; 430-475 after the first acks), so it read a slow engine and fired at once. A pre-uploaded reference's landing does not
+  follow its ack; -100ms is the return floor's lead (430 - 530). Replays with the pace as each room really sent it.
+- **Replayed** on every usable KV record with the offsets read off the clips (the owner's camera, -0.32/-0.25/-0.20/-0.13s):
+  landing median 50 -> 82 degrees, before 75 90/96 -> 20/96, past 130 0 -> 1/96. Released only past -0.15/-0.3: ~7 degrees more and
+  n4's back left to ~130-160 (a back that late puts the FRONT's print on a back facing the lens, the worse failure); released at
+  +0.1 or on any |yaw|-confirmed side view: 4-5 degrees earlier. `return-side` §3h: the four records of the report, each at its
+  own clip's offset, 60 / 46 / 50 / 48 -> 91 / 83 / 66 / 81 degrees (n3, the highest lag, gains least); `?out_land=0` is each
+  record; a room that sends no pace keeps today's outbound; the rule off fails 3. §3c/§3e.4/§4b and `pose-follow` §3 (the
+  return's rules and the pose wait leave the outbound alone) run with `out_land=0`, which is what they always measured;
+  `head-frame` §4.1 (a headless 360) is what added the |yaw|-confirmed release.
+- **Production with main's room:** the rule reads only that a pace is sent, so main's rooms get it as soon as the Worker is
+  deployed. **A Worker deploy** (the engine); the room's only change is the knob key.
+- **NOT YET SEEN ON THE REAL ENGINE.** The Worker was not deployed from this session (its permission check refused `wrangler
+  deploy`); two rig sessions ran the engine from a local `wrangler dev`, the page's /orient socket proxied to it by the rig
+  (`--orient-local`, scratch): n4 (mw6y86ck) ran the first, pace-led cut - its outbound was the old one (the cold-start pace,
+  fixed above), PEAK held to ~70 degrees at a low lag (0.91s); n5 (mw6yo1ab) was degraded (camera 9 fps, readings 450ms apart
+  jumping from 49 degrees to the side, the engine's control channel closed before the FRONT) and its BACK went out on the side
+  reading, where the old rule fires too. A clean PEAK session after the Worker deploy is the check.
 
 ---
 

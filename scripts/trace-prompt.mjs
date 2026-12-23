@@ -490,6 +490,29 @@ if (unresolved.length) {
   console.log(`\n⚠ unresolved constants: ${unresolved.join(", ")}`);
 }
 
+/* ── WHAT A SHOPPER'S SESSION REALLY SENDS (2026-12-23, CLAUDE.md §7.39) ──────────────────────────────────────────────────
+   The branches above are the engine's base wording (?pear_base=1). Since 2026-12-23 every room asks with `test` and `hemEdge` (the
+   garment's colour and lettering, the fit read from the photo, the hem line, the back named as the front, a V-neck called one), so these
+   are the real words, through the real promptForRequest(). Human output only: --json stays the base table the pre-commit hook diffs. */
+if (!asJson && existsSync(resolve(dirname(new URL(import.meta.url).pathname.replace(/%20/g, " ")), "../lib/prompts.js"))) {
+  const { sanitizePromptRequest, promptWithShedForRequest } = await import("../lib/prompts.js");
+  console.log("\n── THE SHOPPER'S WIRE (every session since 2026-12-23) ──");
+  const read = { fitCut: "regular", fitHem: "hip" };
+  for (const [label, item] of [
+    ["plain V-neck tee", { name: "טישרט בייסיק צווארון V", type: "tops", colorHex: "#ffffff", textOcr: "", backIsPlain: true, ...read }],
+    ["printed tee", { name: "טישרט PEAK", type: "tops", colorHex: "#4b3a36", textOcr: "PEAK", backIsPlain: false, ...read }],
+    ["button-down shirt", { name: "חולצה מכופתרת", type: "tops", colorHex: "#2b3a55", textOcr: "", backIsPlain: true }],
+    ["shorts", { name: "מכנסיים קצרים CHICAGO", type: "bottoms", colorHex: "#000000", textOcr: "CHICAGO", backIsPlain: true, __bottoms: true }],
+  ]) for (const angle of ["front", "back"]) {
+    const totals = [-2, 0, 2].map((delta) => {
+      const r = promptWithShedForRequest(sanitizePromptRequest({ kind: "single", item, angle, delta, test: true, hemEdge: true }));
+      return { delta, ...r };
+    });
+    console.log(`\n  ${label} · ${angle}   ${totals.map((r) => `size ${r.delta > 0 ? "+" : ""}${r.delta}: ${r.prompt.length} chars${r.shed.length ? ` (shed: ${r.shed.join(", ")})` : ""}`).join(" | ")}`);
+    console.log("    " + totals[1].prompt);
+  }
+}
+
 console.log(`\n${bar}`);
 console.log(`Run this before AND after any prompt edit.`);
 console.log(`Identical output = the edit changed nothing Decart will ever see.\n`);

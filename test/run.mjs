@@ -394,6 +394,11 @@
                       (2026-10-03): every shipped file is cloaked (no vendor word survives, same
                       behaviour), and the engine, its media signalling, its telemetry and the pose
                       model's binaries are reached only through our edge, which translates.
+     body-lock
+                      "The shirt suddenly became a button-up in the middle, and it jumps when I turn"
+                      (2026-12-23): the back photo went out on a look to the side and stayed on the chest,
+                      and the full turn's own swap was lost to the cooldown. The reported clip's readings
+                      through the real measurement and engine: one swap out, one back, none on a look.
      return-side
                       "The back disappears too fast" (2026-10-01): a swap lands on about the body angle it
                       was sent at, so main's 50-degree early return put the front on a back-facing body, and
@@ -543,6 +548,7 @@ const SUITES = [
   ["token-origin", "token-origin.test.mjs"],
   ["back-prime", "back-prime.test.mjs"],
   ["return-side", "return-side.test.mjs"],
+  ["body-lock", "body-lock.test.mjs"],
   ["cloak", "cloak.test.mjs"],
   ["rt-proxy", "rt-proxy.test.mjs"],
   ["store-chart-recommendation", "store-chart-recommendation.test.mjs"],

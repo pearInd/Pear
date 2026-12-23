@@ -364,7 +364,7 @@ console.log("\n── §9 THE BAND IS WAITED FOR UNTIL GO-LIVE (2026-11-01) ─�
 console.log("\n── §10 THE BACK AT THE FRONT'S SIZE (2026-11-11) ──");
 {
   const span = APP.slice(APP.indexOf("const REF_SCALE_MIN"), APP.indexOf("/** The front photo of the single TOP"));
-  const mk = (search, test) => new Function("location", "traceEnabled", span + "\nreturn { refScalePlan, refScaleOn, REF_SCALE_MIN };")({ search }, () => test);
+  const mk = (search, test) => new Function("location", "fullRoom", span + "\nreturn { refScalePlan, refScaleOn, REF_SCALE_MIN };")({ search }, () => test);
   const { refScalePlan: plan } = mk("", true);
   /* The reported product (terminalx, the pink jersey): the server's own boxes - a packshot front, a rear on a model. */
   const front = { y0: 0.153, x0: 0.153, y1: 0.847, x1: 0.847 }, back = { y0: 0.243, x0: 0.156, y1: 0.826, x1: 0.773 };
@@ -384,7 +384,7 @@ console.log("\n── §10 THE BACK AT THE FRONT'S SIZE (2026-11-11) ──");
     !!wide && wide.z <= 0.98 / 0.88 + 0.001 && 0.06 * wide.z + wide.dx >= 0.009 && 0.94 * wide.z + wide.dx <= 0.991, JSON.stringify(wide));
   check("§10.6 a smaller rear garment is the usual case, a larger one is drawn smaller - the plan stays inside the photo",
     (() => { const q = plan(back, front); return !!q && q.z < 1 && front.y0 * q.z + q.dy >= 0.009 && front.y1 * q.z + q.dy <= 0.991; })());
-  check("§10.7 TEST sessions only until measured: off for a shopper, on for TEST, ?ref_scale=1 forces on, =0 forces off",
+  check("§10.7 on for every shopper, off in the A/B arm (?pear_base=1), ?ref_scale=1 forces on, =0 forces off",
     mk("", false).refScaleOn() === false && mk("", true).refScaleOn() === true &&
     mk("?ref_scale=1", false).refScaleOn() === true && mk("?ref_scale=0", true).refScaleOn() === false);
   const blobFn = fnSrc("function garmentBlobCached(url) {");
@@ -402,7 +402,7 @@ console.log("\n── §10 THE BACK AT THE FRONT'S SIZE (2026-11-11) ──");
 console.log("\n── §11 THE SAME GARMENT BOX IN BOTH PHOTOS (2026-11-24, TEST sessions only) ──");
 {
   const span = APP.slice(APP.indexOf("const REF_FIT_SCALE_DEFAULT"), APP.indexOf("/** The front photo of the single TOP this URL belongs to"));
-  const mk = (search, test) => new Function("location", "traceEnabled", span + "\nreturn { refFitPlan, refFitOn, refFitScale, REF_FIT_SCALE_DEFAULT };")({ search }, () => test);
+  const mk = (search, test) => new Function("location", "fullRoom", span + "\nreturn { refFitPlan, refFitOn, refFitScale, REF_FIT_SCALE_DEFAULT };")({ search }, () => test);
   const { refFitPlan: plan, REF_FIT_SCALE_DEFAULT: S } = mk("", true);
   const front = { y0: 0.1, x0: 0.15, y1: 0.9, x1: 0.85 }, back = { y0: 0.24, x0: 0.2, y1: 0.82, x1: 0.78 };
   const pf = plan(front, front, 0.82), pb = plan(back, front, 0.82);
@@ -421,7 +421,7 @@ console.log("\n── §11 THE SAME GARMENT BOX IN BOTH PHOTOS (2026-11-24, TEST
     0.3 * big.z + big.dx >= 0.009 && 0.7 * big.z + big.dx <= 0.991, JSON.stringify(big));
   check("§11.5 the plan stays inside the photo for both", [[front, pf], [back, pb]].every(([b, p]) =>
     at(b, p, "y0", "y") >= 0.009 && at(b, p, "y1", "y") <= 0.991 && at(b, p, "x0", "x") >= 0.009 && at(b, p, "x1", "x") <= 0.991));
-  check("§11.6 TEST sessions only until measured: off for a shopper, on for TEST, ?ref_fit=1 forces on, =0 off; ?ref_fit_s= bounded 0.5-1.2",
+  check("§11.6 on for every shopper, off in the A/B arm (?pear_base=1), ?ref_fit=1 forces on, =0 off; ?ref_fit_s= bounded 0.5-1.2",
     mk("", false).refFitOn() === false && mk("", true).refFitOn() === true && mk("?ref_fit=1", false).refFitOn() === true && mk("?ref_fit=0", true).refFitOn() === false &&
     mk("?ref_fit_s=0.7", true).refFitScale() === 0.7 && mk("?ref_fit_s=3", true).refFitScale() === S && mk("?ref_fit_s=x", true).refFitScale() === S);
   const blobFn = fnSrc("function garmentBlobCached(url) {");
@@ -448,7 +448,7 @@ console.log("\n── §11 THE SAME GARMENT BOX IN BOTH PHOTOS (2026-11-24, TEST
     const ctx = { drawImage() {}, fillRect() { ops.push([this.globalCompositeOperation, this.fillStyle]); },
       getImageData: () => ({ data: Uint8ClampedArray.from({ length: 400 }, (_, i) => (i % 4 === 3 ? 255 : grey)) }) };
     const Canvas = class { getContext() { return ctx; } convertToBlob() { return Promise.resolve({ size: 1000, type: "image/jpeg", toned: true }); } };
-    const fn = new Function("location", "traceEnabled", "referenceFitFront", "sameImage", "createImageBitmap", "OffscreenCanvas", "refMaskNote", "abbrevImg", "console",
+    const fn = new Function("location", "fullRoom", "referenceFitFront", "sameImage", "createImageBitmap", "OffscreenCanvas", "refMaskNote", "abbrevImg", "console",
       SRC12 + "; return toneRearReference;")({ search }, () => test, () => "front.jpg", (a, b) => a === b,
       async () => ({ width: 600, height: 900, close() {} }), Canvas, () => {}, (u) => u, { log() {}, warn() {} });
     const blob = { size: 1000, type };
@@ -461,7 +461,7 @@ console.log("\n── §11 THE SAME GARMENT BOX IN BOTH PHOTOS (2026-11-24, TEST
   check("§12.2 the FRONT photo goes as it is", !(await run({ url: "front.jpg" })).changed);
   check("§12.3 a dark or mid garment, and a PNG, go as they are",
     !(await run({ grey: 60 })).changed && !(await run({ grey: 150 })).changed && !(await run({ type: "image/png" })).changed);
-  check("§12.4 TEST sessions only: off for a shopper; ?rear_tone=1 on, =0 off",
+  check("§12.4 on for every shopper, off in the A/B arm (?pear_base=1); ?rear_tone=1 on, =0 off",
     !(await run({ test: false })).changed && (await run({ test: false, search: "?rear_tone=1" })).changed && !(await run({ search: "?rear_tone=0" })).changed);
 }
 

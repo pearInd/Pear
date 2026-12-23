@@ -4869,11 +4869,11 @@ window.addEventListener("message", (e) => {
      the widget's ready signal (the classifier agreed with the photos the room opened on - the common case since the verdict
      lands in ~0.7s, §2.46) carried no facts at all, and a correction whose photos matched returned at `unchanged` below
      before reading them. So colorLockSentence/identityLockSentence/PLAIN_BACK_ANCHOR abstained on most products (FOX PEAK
-     #4e3b38, CHICAGO #000000: no fabric sentence in any prompt). Kept here, above the `!front` guard, for a TEST session
-     only - a shopper's wire stays the approved one until a measurement says otherwise (CLAUDE.md §7.1). A verdict that lands
+     #4e3b38, CHICAGO #000000: no fabric sentence in any prompt). Kept here, above the `!front` guard, for every
+     shopper since 2026-12-23 (fullRoom(), §7.39; TEST sessions before it). A verdict that lands
      before the room has its garment is held (_earlyGarmentFacts) and applied by replayEarlyGarmentUpdate(). An absent
      field never clears a known one; "" is a real text verdict (plain). typeof: suites run this handler standalone. */
-  if (typeof traceEnabled === "function" && traceEnabled()) {
+  if (typeof fullRoom === "function" && fullRoom()) {
     const facts = {};
     if (typeof e.data.garment_color_hex === "string" && e.data.garment_color_hex) facts.colorHex = e.data.garment_color_hex;
     if (typeof e.data.garment_text_ocr === "string") facts.textOcr = e.data.garment_text_ocr;
@@ -8329,7 +8329,19 @@ let _refUploadedGen = -1;
    side round to three-quarters (4.30-4.79s). 900 sends it on that same reading at the engine's minimum (+50ms) - ~150ms sooner,
    giving the engine that much more time to draw the print before the chest comes round. Replayed through the deployed engine:
    both sessions' FRONT on the same reading, +201 -> +50ms; the outbound BACK unchanged. */
-const REF_LAT_FLOOR_MS = 900;
+/* 430, not 900 (2026-11-07, the owner's mw5o1vyb: "the back disappears too early"). Read frame by frame with the room's own pose
+   model over the clip, lined up with its record: the FRONT went out on the first reading out of the deep back (o -0.80, ~220
+   degrees) at +50ms and reached camera frames from ~250ms BEFORE its send - the back print gone at ~200 degrees with the back
+   still square to the lens, the front's lettering drawn on the back to ~232 (4.03-4.27s); mw5nc1gp the same (~205, -200ms).
+   900 plans the landing 370ms AFTER the send (lat - LAND_BASE_MS); a pre-uploaded reference lands ~0.2s before it on the
+   owner's camera. The owner's clips by the same method: 900 lost the back at ~200-213 degrees in 4 of 5 sessions (10-18 c07/c08,
+   11-07 x2; one 262), 700 at ~218/~250, and the 10-08 sessions called "front and back work perfectly" (bytes per swap, acks ~430ms
+   -> a lead of -100ms) kept it to ~235-265 with the print sliding off the edge. 430 is that lead. The front print itself shows at
+   ~290-315 degrees in every version (900 gained ~15-25 degrees of it and lost ~50-60 of back). Replayed through the engine on the
+   16 usable KV records (11-01..11-07) at the measured landing offsets (-0.27..-0.10s, the owner's camera): median 216 -> 264,
+   landings before 230 degrees 49/64 -> 0/64, past 300 0 -> 1/64; at every measured offset (incl. the rig's 0..+0.1): median 237
+   -> 273, before 230 41/112 -> 0/108, past 300 0 -> 19/108 (a late engine can land the front on a chest coming round). */
+const REF_LAT_FLOOR_MS = 430;
 /* THE BACK WAITS FOR THE BODY IT LANDS ON (2026-10-17, u4). The engine paints a new reference onto frames it already holds,
    and an id is acknowledged in ~0.28s where the image bytes every outbound rule was placed for took ~0.43s - so a pre-upload
    session's BACK reaches a body older than the one it was decided on, by as much as the session's render lags. Read frame by
@@ -8834,7 +8846,7 @@ function refScaleOn() {
     if (v === "0") return false;
     if (v === "1") return true;
   } catch (_) { return false; }
-  return typeof traceEnabled === "function" && traceEnabled();
+  return typeof fullRoom === "function" && fullRoom();
 }
 /** Where to draw the rear photo so its garment box matches the front's: { z, dx, dy } - draw the photo z times its size
     with its top-left at (dx*W, dy*H) - or null when there is nothing worth doing. Pure. */
@@ -8924,7 +8936,7 @@ async function scaleRearToFront(blob, url) {
    the photo's own backdrop. One factor per photo, never a stretch. It abstains (the photo as it was) without a box for either
    photo (no answer by go-live), in a full look, on a bottom, when the change is under 3%, or on a heavy re-encode. The orientation
    engine, the swap timing, the prompt and the front/back selection are untouched: only the pixels of the two references change.
-   TEST sessions (the store key TEST or ?pear_trace=1); ?ref_fit=1 forces it on, ?ref_fit=0 off; ?ref_fit_s=<0.5-1.2> sets the factor.
+   Every shopper since 2026-12-23 (fullRoom(), §7.39; TEST sessions before it); ?ref_fit=1 forces it on, ?ref_fit=0 off; ?ref_fit_s=<0.5-1.2> sets the factor.
    When it is on, scaleRearToFront() (the rear matched to the front's size) stands aside - this is that, for both. A TEST record's
    ctx.ref says { did: "fit", z, s }. */
 /* 0.82 -> 0.74 (2026-11-24, the owner's 18:38-18:39 sessions, record ctx.ref {did:"fit", z:0.82}): "the length improved - stricter,
@@ -8940,7 +8952,7 @@ function refFitOn() {
     if (v === "0") return false;
     if (v === "1") return true;
   } catch (_) { return false; }
-  return typeof traceEnabled === "function" && traceEnabled();
+  return typeof fullRoom === "function" && fullRoom();
 }
 function refFitScale() {
   try {
@@ -9034,7 +9046,7 @@ async function fitReferenceBox(blob, url) {
    distinct rear photo is multiplied by REF_REAR_TONE (a shade darker, a little warmer) - about half the larger step measured,
    since the V-neck's was small. The front photo, the turn, the prompt and the picture on screen are untouched.
    It abstains on a PNG, a dark or mid garment (nothing was measured there), a bottom, a full look, and any failure.
-   Gate: TEST sessions; ?rear_tone=1 forces on, ?rear_tone=0 off. A TEST record's ctx.ref says { did: "toned" }.
+   Gate: fullRoom() (every shopper since 2026-12-23, §7.39); ?rear_tone=1 forces on, ?rear_tone=0 off. A TEST record's ctx.ref says { did: "toned" }.
    THAT THE ENGINE FOLLOWS IS NOT PROVEN - measure a turn before this goes to shoppers; worse on any frame, take it out. */
 const REF_REAR_TONE = [0.97, 0.955, 0.94];   // r, g, b
 const REF_REAR_TONE_MIN_LUMA = 180;          // the rear photo's mid-back must be a light fabric
@@ -9044,7 +9056,7 @@ function refToneOn() {
     if (v === "0") return false;
     if (v === "1") return true;
   } catch (_) { return false; }
-  return typeof traceEnabled === "function" && traceEnabled();
+  return typeof fullRoom === "function" && fullRoom();
 }
 /** The light single top's rear photo a shade lower, or the SAME Blob untouched. Never rejects. */
 async function toneRearReference(blob, url) {
@@ -9096,7 +9108,7 @@ async function toneRearReference(blob, url) {
    (fitCut / fitHem - promptFactsOf(), PROMPT_FACT_STRINGS) so the engine builds the sentence from them.
    A single TOP only, the gallery the widget forwarded (item.pearImages), at most FIT_READ_MAX_PHOTOS asks, one after the
    other, the first photo that answers wins; nothing waits for it - a prompt asked before the read lands is the table's, and
-   the prefetch below re-asks the four prompts once it has. Gate: traceEnabled(); ?fit_read=1 forces on, ?fit_read=0 off.
+   the prefetch below re-asks the four prompts once it has. Gate: fullRoom() (every shopper since 2026-12-23, §7.39); ?fit_read=1 forces on, ?fit_read=0 off.
    A TEST record's ctx.fit says { cut, hem, view, n } or { why }. */
 const FIT_READ_MAX_PHOTOS = 4;
 const FIT_READ_FETCH_MS = 12000;
@@ -9107,7 +9119,7 @@ function fitReadOn() {
     if (v === "0") return false;
     if (v === "1") return true;
   } catch (_) { return false; }
-  return typeof traceEnabled === "function" && traceEnabled();
+  return typeof fullRoom === "function" && fullRoom();
 }
 /** The gallery photos worth asking, in the store's order: http(s) only, each photo once (CLAUDE.md §2.2). Pure. */
 function fitReadCandidates(item) {
@@ -12420,7 +12432,7 @@ function createOrientationWatcher() {
    parameters, and no others, are forwarded - the tuning knobs, never the garment, the
    store key or anything else on the page URL. */
 const ORIENT_KNOB_KEYS = ["pose_pass", "post_peak", "early_turn", "early_turn_return", "early_turn_slow",
-  "early_turn_speed", "early_turn_loss", "predict_back", "return_side", "lat_lead", "back_gate", "lead_project", "front_fix"];
+  "early_turn_speed", "early_turn_loss", "predict_back", "return_side", "lat_lead", "back_gate", "lead_project", "front_fix", "out_land", "body_lock"];
 const ORIENT_LINK_STEP_TIMEOUT_MS = 1200;   // a healthy link answers in ~10ms; past this, prove it with a ping
 const ORIENT_LINK_STEP_HARD_MS = 4000;      // past this a reply is abandoned and the link replaced regardless
 const ORIENT_LINK_RETRY_MS = 3000;
@@ -12663,6 +12675,18 @@ function openOrientChannel() {
 const TRACE_MAX_EVENTS = 1600;
 let _trace = null;
 let _traceSessions = 0;
+
+/* WHAT THE OWNER MEASURES IS WHAT A SHOPPER GETS (2026-12-23, CLAUDE.md §7.39). From 2026-10-31 every improvement to the picture -
+   the garment's own colour and lettering in the prompt, the fit read from the model's photo, the hem line, the back named a
+   t-shirt like the front, both photos at one garment size, the light rear a shade lower - ran in TEST sessions only, "until
+   measured". The owner's sessions WERE those TEST sessions, so his approvals (11-08, 11-12, 11-25) were of a room no shopper had;
+   on 2026-12-22 the store got a real key, his next session was a shopper's, and a plain V-neck became a button-up: the back
+   prompt a shopper still got said "shirt". One room for everybody from here on: a TEST session only RECORDS (traceEnabled()).
+   ?pear_base=1 is the room without them, for an A/B. A new idea that is not ready for a shopper gets its own URL switch, off
+   for everyone - never this key. */
+function fullRoom() {
+  try { return new URLSearchParams(location.search).get("pear_base") !== "1"; } catch (_) { return true; }
+}
 
 function traceEnabled() {
   try {
@@ -14161,10 +14185,10 @@ function wirePrompt(item, angle, where, opts = {}) {
     angle: angle === "back" ? "back" : "front",
     inProfile: opts.inProfile === true,
     delta: typeof getSizeDelta === "function" ? getSizeDelta() : 0,
-    /* A TEST session asks for the wording not yet measured on a shopper's wire (lib/prompts.js _requestTest). */
-    ...(typeof traceEnabled === "function" && traceEnabled() ? { test: true } : {}),
-    /* THE HEM AS ONE EDGE (2026-11-25, TEST sessions only - CLAUDE.md §7.30): tops only, decided server-side. */
-    ...(typeof traceEnabled === "function" && traceEnabled() ? { hemEdge: true } : {}),
+    /* The colour, lettering, photo-read fit and compact size wording (lib/prompts.js _requestTest) - every shopper's since 2026-12-23 (§7.39). */
+    ...(typeof fullRoom === "function" && fullRoom() ? { test: true } : {}),
+    /* THE HEM AS ONE EDGE, and the back named as the front (§7.30, §7.35): tops only, decided server-side - every shopper's since 2026-12-23. */
+    ...(typeof fullRoom === "function" && fullRoom() ? { hemEdge: true } : {}),
   }, where);
 }
 

@@ -94,7 +94,7 @@ console.log("── §4 the room and the endpoint ──");
   check("the engine reads them for a TEST request only", /_requestFitRead = req\.test === true && req\.kind !== "look" && req\.item && req\.item\.__bottoms !== true \? fitReadOf\(req\.item\) : null;/.test(LIB));
   check("the request state is cleared", /_requestTest = false;\n    _requestFitRead = null;/.test(LIB));
   const on = APP.slice(APP.indexOf("function fitReadOn()"), APP.indexOf("function fitReadCandidates"));
-  check("the room's gate: TEST sessions; ?fit_read=0 off, =1 on", /v === "0"\) return false/.test(on) && /v === "1"\) return true/.test(on) && /traceEnabled\(\)/.test(on));
+  check("the room's gate: every shopper; ?fit_read=0 off, =1 on", /v === "0"\) return false/.test(on) && /v === "1"\) return true/.test(on) && /fullRoom\(\)/.test(on) && !/traceEnabled/.test(on));
   const job = APP.slice(APP.indexOf("function readGarmentFit(item)"), APP.indexOf("function prewarmOrientationAssets()"));
   check("a bottom is never asked about", /isBottomsGarment\(item\)\) return Promise\.resolve\(false\)/.test(job));
   check("one job per garment", /if \(item\._fitReadJob\) return item\._fitReadJob;/.test(job));
