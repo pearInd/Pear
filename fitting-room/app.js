@@ -31,6 +31,7 @@
 import { CONFIG } from "./config.js";
 import { t, tf, setupLangToggle, byLang } from "./i18n.js";
 import { playBrandTransition } from "./brand-motion.js";
+import { dyeFilmLeaf } from "./film-leaf.js";
 const {
   CONNECT_TIMEOUT_MS,
   APPLY_TIMEOUT_MS,
@@ -4320,6 +4321,7 @@ function syncEditorialVideo() {
   const visible = !!$("screen-calculator")?.classList.contains("active") && vid.offsetParent !== null && !document.hidden;
   try {
     if (visible) {
+      dyeFilmLeaf(vid);   // the leaf in the store's own colour
       if (!vid.getAttribute("src") && vid.dataset.src) vid.src = vid.dataset.src;
       if (vid.paused && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) vid.play()?.catch(() => {});
     } else if (!vid.paused) {

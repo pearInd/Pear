@@ -503,6 +503,9 @@ body:has(#screen-calculator.active) .step-progress-track { display: block; }
   /* The clip keeps its own shape and stays in view while a longer form scrolls beside it. */
   .calc-editorial { display: block; position: sticky; top: calc(var(--header-h) + 14px); align-self: start; height: max(540px, min(700px, calc(100vh - var(--header-h) - 132px))); margin: 14px; border-radius: 16px; background: var(--sunken); overflow: hidden; }
   .calc-editorial__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .calc-editorial__leaf { position: absolute; }   /* film-leaf.js: the leaf, dyed in the store's accent */
+  .calc-editorial__film { position: absolute; inset: 0; transition: opacity .5s var(--ease); }
+  html.pear-store-theme .calc-editorial__film:not(.is-ready) { opacity: 0; }   /* until its leaf is dyed; the panel itself is there from the start */
   .calc-main { display: grid; align-items: center; }
   .container { padding: 52px 40px; }
 }
@@ -1097,6 +1100,8 @@ body.gd-open .cookie-banner { visibility: hidden; }
 .pear-transition { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; background: var(--page); color: var(--ink); }
 .pear-transition__mark { width: auto; height: min(34vh, 260px); fill: currentColor; overflow: visible; }
 .pear-transition [data-part="leaf"] { fill: var(--accent); }
+.pear-transition [data-part="body"] { fill: url(#pmDye); stroke: url(#pmDye); stroke-width: 3; }   /* the cloth, dyed from the leaf outwards */
+.pear-transition [data-part="dye"] stop { stop-color: color-mix(in srgb, var(--accent) 14%, var(--page)); }
 
 /* ── 10 · STORE THEME ───────────────────────────────────────────────────────── */
 /* store-theme.js validates the store's colours and sets --store-*; here they become the room's tokens, so a

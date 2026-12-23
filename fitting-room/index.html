@@ -65,11 +65,11 @@
      brand-motion.js; the screens swap behind it. -->
 <div class="pear-transition" id="pearTransition" aria-hidden="true" hidden>
   <svg class="pear-transition__mark" viewBox="0 0 1110 1586" focusable="false">
-    <g data-part="stage">
-      <path data-line="pear"/><path data-line="letter"/>
-      <use data-part="leaf" href="#pmLeaf"/>
-      <use data-part="hanger" href="#pmHanger"/>
-    </g>
+    <radialGradient id="pmDye" data-part="dye" gradientUnits="userSpaceOnUse" cx="740" cy="610" r="0"><stop offset=".74"/><stop offset="1" stop-opacity="0"/></radialGradient>
+    <g data-part="body"><path data-body="pear"/><path data-body="letter"/></g>
+    <use data-part="hanger" href="#pmHanger"/>
+    <path data-line="pear"/><path data-line="letter"/>
+    <use data-part="leaf" href="#pmLeaf"/>
   </svg>
 </div>
 
@@ -145,7 +145,7 @@
     <!-- Wide screens only. The clip has no src here: app.js gives it one when the panel is really on
          screen (syncEditorialVideo), so a phone never downloads it. -->
     <aside class="calc-editorial" aria-hidden="true">
-      <video class="calc-editorial__video" data-src="/fitting-room/media/intro.mp4" poster="/fitting-room/media/intro.jpg" muted loop playsinline preload="none"></video>
+      <div class="calc-editorial__film"><video class="calc-editorial__video" data-src="/fitting-room/media/intro.mp4" poster="/fitting-room/media/intro.jpg" muted loop playsinline preload="none"></video></div>
     </aside>
 
     <div class="calc-main">

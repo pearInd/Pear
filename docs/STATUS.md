@@ -567,6 +567,8 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
   Engine" pill and every ellipsis gone; timer and flip-camera on one row at every size; the logo becomes a shirt between the screens; the
   first screen's film (made in code, no AI clip); `/favicon.ico` and the app icon; a refresh returns to the same step, in the room and on
   the store page; "Log out" clears everything that identifies the shopper.
+- **Since then (same day):** the logo now becomes the shirt in its place, each part with a job in it, at a pace the owner set (3.26s); the page no
+  longer freezes 0.44s after the press; the film's leaf takes the store's accent (`film-leaf.js`). New suite `brand-motion` (Unit 111).
 - **Remaining:** a real-engine session (credits); a returning shopper's saved gender is still not used for the size (as before).
 
 ## The UI across devices (2026-10-11)

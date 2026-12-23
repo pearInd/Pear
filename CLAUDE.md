@@ -2510,7 +2510,13 @@ Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` u
   864x1408, 12s, seamless - and loads only when its panel is on screen (wide windows). `watchEditorialVideo()` is what starts it on the
   first screen: no transition runs before that one, so `syncEditorialVideo()` alone left it on its poster. The old 15.8 MB clip is
   out of the tree.
-- **The transition** (`brand-motion.js`): the logo is drawn, its hanger settles, its lines become the shirt. The screens swap behind the page colour.
+- **The transition** (`brand-motion.js`): the logo is drawn and BECOMES the shirt where it stands: the pear's line is the body, the P the sleeve, the
+  hanger rises to the shoulders, the leaf lands on the chest and its colour soaks through the cloth. Each line bends as a wire (the angles and lengths
+  of its links move, not its points): moving points straight had crumpled the logo into a ball and slid it down the screen ("it just falls apart").
+  3.26s, paced by the owner (2026-12-23): brisk drawing, the change longest, ~0.7s of the finished shirt - which stands still, no swing on the hook (the owner's call). The screens swap behind the page colour.
+  `getPointAtLength` froze the page 0.44s after the press (1.75s on a slow phone); the module measures paths itself (6 / 20 ms). `brand-motion`.
+- **The film's leaf is the store's accent** (`film-leaf.js`): one film for every store, only the leaf's pixels re-dyed on a small WebGL canvas over
+  it, by a matrix that keeps cloth, greys and ink as they are. PEAR's own look and a browser without WebGL keep the green.
 - **THE SAME PLACE AFTER A REFRESH:** the room keeps its place in sessionStorage (`pear_place`, 30 min, this tab) and restores it on a
   reload or with `?pear_resume=1`: name/email, the code step with its remaining time, measurements, the room and its size. The code
   itself is never stored; consent and the demo lock are decided as before; a resumed room is not logged or counted again. The
