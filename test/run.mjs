@@ -465,6 +465,7 @@ const SUITES = [
   ["color-alternatives", "color-alternatives.test.mjs"],
   ["resume-place", "resume-place.test.mjs"],
   ["widget-combined", "widget-combined.test.mjs"],
+  ["store-look", "store-look.test.mjs"],
   ["scanner-extraction", "scanner-extraction.test.mjs"],
   ["thumbnail", "thumbnail.test.mjs"],
   ["composite-handoff", "composite-handoff.test.mjs"],

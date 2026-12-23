@@ -124,10 +124,12 @@
   var brandToken = "", brandTokenEnds = 0, brandJob = null, brandAsked = false;
   var brandOpen = false;                   // the server answered, and does not enforce
   var brandClosed = false;                 // the server enforces and refused this page
+  var brandColor = "";                     // the brand's colour from the admin, "" = not set
   try {
     var savedBrand = JSON.parse(w.sessionStorage.getItem(BRAND_STORE) || "null");
     if (savedBrand && typeof savedBrand.t === "string" && savedBrand.e > Date.now()) {
       brandToken = savedBrand.t; brandTokenEnds = savedBrand.e;
+      brandColor = typeof savedBrand.c === "string" ? savedBrand.c : "";
     }
   } catch (_) { /* storage blocked - ask again */ }
 
@@ -152,7 +154,9 @@
         }
         brandToken = a.token;
         brandTokenEnds = Date.now() + (Number(a.expires_in) || 0) * 1000;
-        try { w.sessionStorage.setItem(BRAND_STORE, JSON.stringify({ t: brandToken, e: brandTokenEnds })); } catch (_) { /* storage blocked */ }
+        brandColor = /^#[0-9a-f]{6}$/i.test(a.color || "") ? a.color : "";
+        try { w.sessionStorage.setItem(BRAND_STORE, JSON.stringify({ t: brandToken, e: brandTokenEnds, c: brandColor })); } catch (_) { /* storage blocked */ }
+        restyleButtons();
         return done(brandToken);
       }).catch(function (e) {
         console.log("[PEAR widget] no brand token:", e && e.message);
@@ -160,6 +164,59 @@
       });
     } catch (_) { return Promise.resolve(done("")); }
     return brandJob;
+  }
+
+  /* ── THE STORE'S LOOK, FROM THE KEY ALONE (2026-12-23) ─────────────────────────────
+     Asked: "pasting the key should settle everything - the button and the colours inside".
+     With a brand token and no data-pear-theme / -color attribute on the tag, the button
+     takes the cart button's shape and type (matchButtonToAddToCart) as a secondary,
+     outlined button in the brand's colour (admin), else the cart button's own colour, and
+     the room is themed with the same colour and the cart button's typeface. An attribute
+     on the tag still wins. No token (no key) -> nothing changes. */
+  var styledAgainst = [];                  // [pear button, its cart button]
+
+  /* "rgb(…)" -> "#rrggbb"; "" for transparent, or for a colour too light to carry text on white. */
+  function inkHex(css) {
+    var m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/.exec(css || "");
+    if (!m || (m[4] !== undefined && Number(m[4]) < 0.5)) return "";
+    var r = +m[1], g = +m[2], b = +m[3];
+    if (0.299 * r + 0.587 * g + 0.114 * b > 200) return "";
+    return "#" + [r, g, b].map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+  }
+
+  function storeColor(atcBtn) {
+    if (brandColor) return brandColor;
+    try {
+      var cs = atcBtn && w.getComputedStyle(atcBtn);
+      return cs ? inkHex(cs.backgroundColor) || inkHex(cs.color) : "";
+    } catch (_) { return ""; }
+  }
+
+  function styleLikeStore(pearBtn, atcBtn) {
+    if (!currentBrandToken()) return;
+    var color = storeColor(atcBtn);
+    if (!color) return;
+    /* Beside a cart button: outlined, so it never competes with it. Alone (no cart button): filled. */
+    pearBtn.style.background = atcBtn ? "transparent" : color;
+    pearBtn.style.color = atcBtn ? color : "#ffffff";
+    pearBtn.style.border = "1px solid " + color;
+  }
+
+  function restyleButtons() {
+    for (var i = 0; i < styledAgainst.length; i++) styleLikeStore(styledAgainst[i][0], styledAgainst[i][1]);
+  }
+
+  function themeParams() {
+    if (THEME_PARAMS || !currentBrandToken()) return THEME_PARAMS;
+    var atc = styledAgainst.length ? styledAgainst[0][1] : null;
+    var color = storeColor(atc), out = "", family = "";
+    if (color) out += "&theme_primary=" + encodeURIComponent(color) + "&theme_accent=" + encodeURIComponent(color);
+    try {
+      if (atc) family = w.getComputedStyle(atc).fontFamily.split(",")[0]
+        .replace(/["']/g, "").replace(/[-_](Regular|Medium|Bold|Light|SemiBold)$/i, "").trim();
+    } catch (_) {}
+    if (color && /^[A-Za-z][A-Za-z0-9 ]{1,39}$/.test(family)) out += "&theme_font=" + encodeURIComponent(family);
+    return out;
   }
 
   function closeForStore() {
@@ -287,6 +344,7 @@
   }
   function lockButton(btn) {
     btn.disabled = true;
+    btn.style.opacity = "0.5";            // the store's colours are inline, over the :disabled rule
     btn.setAttribute("aria-disabled", "true");
     btn.textContent = isHebrewPage() ? "כבר ביצעת מדידה" : "Already Measured";
   }
@@ -3481,7 +3539,7 @@
       (_resuming ? "&pear_resume=1" : "") +
       (garment.prefillHW ? "&pear_hw=" + encodeURIComponent(garment.prefillHW) : "") +
       (garment.prefillGender ? "&pear_gender=" + encodeURIComponent(garment.prefillGender) : "") +
-      THEME_PARAMS;
+      themeParams();
     var src = PEAR_BASE + "/fitting-room/?" + params;
     console.log("[PEAR widget] openModal() - iframe src:", src);
 
@@ -3606,7 +3664,10 @@
       var addBtns = forms[i].querySelectorAll('button[name="add"]');
       for (var a = 0; a < addBtns.length; a++) add(addBtns[a]);
       var submitBtns = forms[i].querySelectorAll('button[type="submit"]');
-      for (var f = 0; f < submitBtns.length; f++) add(submitBtns[f]);
+      /* A cart page's own form submits "checkout" and "update" too - not places for a try-on. */
+      for (var f = 0; f < submitBtns.length; f++) {
+        if (!/^(checkout|update|goto_pp|goto_gc)$/.test(submitBtns[f].getAttribute("name") || "")) add(submitBtns[f]);
+      }
     }
     /* Priority 2 - known Add-to-Cart selectors. */
     var known = d.querySelectorAll(ATC_SELECTORS);
@@ -3808,6 +3869,9 @@
       pearBtn.style.lineHeight    = cs.lineHeight;
       pearBtn.style.paddingTop    = cs.paddingTop;
       pearBtn.style.paddingBottom = cs.paddingBottom;
+      if (cs.fontFamily) pearBtn.style.fontFamily = cs.fontFamily;
+      if (cs.letterSpacing) pearBtn.style.letterSpacing = cs.letterSpacing;
+      if (cs.textTransform) pearBtn.style.textTransform = cs.textTransform;
       /* Predictable box so the copied height + padding resolve identically; sit the
          button cleanly on its own line below the entire cart row. */
       pearBtn.style.boxSizing = "border-box";
@@ -4105,6 +4169,8 @@
       atcBtn.parentNode.insertBefore(btn, atcBtn.nextSibling);
     }
     matchButtonToAddToCart(btn, atcBtn);
+    styledAgainst.push([btn, atcBtn]);
+    styleLikeStore(btn, atcBtn);
     atcBtn.setAttribute("data-pear-injected", "true");
   }
 
@@ -4136,6 +4202,8 @@
       d.body.appendChild(btn);
       console.log("[PEAR] no cart button and no <h1> - injected the FLOATING try-on button");
     }
+    styledAgainst.push([btn, null]);
+    styleLikeStore(btn, null);
   }
 
   /* Inject beside every cart button; fall back to the <h1> when there are none. */
