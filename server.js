@@ -494,9 +494,15 @@ function storedGender(v) {
 /* A session must never be lost over the optional gender column: if the database
    has not got it yet (migration not run), save the row without it. */
 const isMissingGenderColumn = (error) => /gender/i.test(error?.message || "");
+const isMissingStoreColumn = (error) => /store_name/i.test(error?.message || "");
 
 async function saveSessionLog(entry) {
   let { error } = await supabase.from("sessions").insert([entry]);
+  if (error && "store_name" in entry && isMissingStoreColumn(error)) {
+    const { store_name, ...untagged } = entry;
+    entry = untagged;
+    ({ error } = await supabase.from("sessions").insert([entry]));
+  }
   if (error && "gender" in entry && isMissingGenderColumn(error)) {
     console.warn("[sessions] sessions.gender is missing - saved without it (run pear-admin supabase_setup_v10.sql).");
     const { gender, ...rest } = entry;
@@ -907,6 +913,9 @@ async function saveSession(req, res) {
   };
 
   try {
+    // The store comes from the signed brand pass, never from the request body.
+    const store = await brands.storeOf(req.headers["x-pear-brand"]);
+    if (store) entry.store_name = store;
     await saveSessionLog(entry);
     console.log("[sessions] saved session → Supabase");
     res.json({ ok: true });
