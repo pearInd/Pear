@@ -454,6 +454,9 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const SUITES = [
+  /* The logo becomes the shirt in its place, without crumpling or a freeze after the press, and the
+     first screen's film carries the leaf in the store's own colour. */
+  ["brand-motion", "brand-motion.test.mjs"],
   ["url-identity", "url-identity.test.mjs"],
   ["url-identity-widget", "url-identity-widget.test.mjs"],
   ["view-resolution", "view-resolution.test.mjs"],
