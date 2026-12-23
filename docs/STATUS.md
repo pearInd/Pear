@@ -4,7 +4,7 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
-_2026-12-23 (evening) · **"the shirt became a button-up in the middle, and it jumps when I turn"** (CLAUDE.md §7.39): fixed and shipped, Worker first. The fix you approved on 11-08 had been deleted by the 11-12 revert, and every improvement since 10-31 ran under the TEST key only - your 18:10 session was the first with the store's real key. Restored, and every shopper now gets the room you measure. Recorded turns with the back on a visible chest: 211 of 492 -> 10. Three real sessions: the V-neck and PEAK clean on every frame of 8s; the third was cut at 2.8s because **the render account ran out of credits**. Shorts, long pants and a full look are not yet measured on the engine._
+_2026-12-23 (evening) · **"the shirt became a button-up in the middle, and it jumps when I turn"** (CLAUDE.md §7.39): fixed on `fix/turn-landing-back` (259f547), all gates green, **not live yet**: the production Worker must be deployed first, then main. The fix you approved on 11-08 had been deleted by the 11-12 revert, and every improvement since 10-31 ran under the TEST key only - your 18:10 session was the first with the store's real key. Restored, and every shopper gets the room you measure once it is live. Recorded turns with the back on a visible chest: 211 of 492 -> 10. Three real sessions: the V-neck and PEAK clean on every frame of 8s; the third was cut at 2.8s because **the render account ran out of credits**. Shorts, long pants and a full look are not yet measured on the engine._
 _2026-12-23 (merged, Pear PR 18 and pear-admin PR 4). pear-admin's Brands screen redesign merged and live (pear-admin PR 5). A session is filed under its brand's store (`brands.storeOf`), so the admin's store filter follows the key. Older rows stay "unassigned"._
 _Last updated: 2026-12-23 · **FOX room opened black** (a pass saved by the previous widget had no colour, so the cart button's was used): fixed on `claude/project-thread-itawfw` (24dcd37), unit + visual green, waiting for the owner's merge. **the key sets the store's look** (CLAUDE.md §7.38), merged: a colour per brand (admin, read off the store's site on creation) themes the fitting room from the key alone; the button on the store's page keeps its own look (black on FOX, the owner's call). `supabase_setup_v19.sql` ran on 2026-12-23 (FOX = `#e21836`). Not measured on the real engine; the admin screen not viewed with real data (needs a login). **Waiting on you:** add the embed code on FOX's product pages._
 _Earlier: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.37): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~90 MB less memory, 18 MB -> 3.9 MB on the first screen (1.9 on a phone). Unit 110/110, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
@@ -61,7 +61,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 | Size-chart "inches" backspace-byte bug | done | main `3345467` |
 | garment_cache rows missing `age_group` | code done — full backfill **deferred by choice** (demo products only for now) | main `ef1d28d` |
 | `DECART_ALLOWED_ORIGINS` / token origin | done (Vercel env set + redeployed 2026-10-02); the preview-origin fix is on main with the merge | main |
-| Back-image orientation (front/back on a turn) | shipped 2026-12-23 (CLAUDE.md §7.39-§7.41): the back waits for the side, a wrong photo is corrected, one room for every shopper; V-neck and PEAK measured clean; **pants and a full look still to measure, waiting on the engine's credits** | main |
+| Back-image orientation (front/back on a turn) | ready 2026-12-23, not live yet - Worker deploy, then main (CLAUDE.md §7.39-§7.41): the back waits for the side, a wrong photo is corrected, one room for every shopper; V-neck and PEAK measured clean; **pants and a full look still to measure, waiting on the engine's credits** | main |
 | Hebrew/English i18n | done (core); 2026-10-15: Screen 1's "item selected" banner follows the EN/עב toggle (was Hebrew-only) - branch `claude/item-banner-language-e3ft7f`, waiting on your approval | main + branch |
 | Security hardening + client-code hiding | done on main with the merge (engines server-side, minified/cloaked build, the render engine behind our edge - CLAUDE.md §2.11-§2.24); **the GitHub repo is still public** and **key rotation pending on you** | main |
 | Render engine account | **out of credits since 2026-12-23 18:58 (yours to top up)**. 2026-11-24: a new key given - in the local `.env` and verified (a token minted); **Vercel Production + Preview not yet changed (yours)**. Before that: the Decart key was replaced by you 2026-10-04 (Vercel Production + Preview); the old account had run out of credits ("Insufficient credits", now shown to a shopper as "unavailable right now" within ~1.5s) | Vercel env |
@@ -74,6 +74,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 
 ## Waiting on you (manual steps)
 
+- [ ] **Put §7.39 live:** `cd cloudflare/orient && npx wrangler deploy`, then merge `fix/turn-landing-back` into main (this order).
 - [ ] **Top up the render engine's credits (2026-12-23, 18:58)** — it answers "out of credits"; until then no store can measure.
 - [ ] **After the top-up: 2 more real sessions** (shorts and shirt + shorts, a fast turn) — not measured with §7.39's build; needs your OK for the credits.
 - [ ] **The test script needs a real key** — production enforces keys now (`BRAND_ENFORCE=on`, checked 2026-12-23): `data-pear-key="TEST"` is
@@ -97,10 +98,10 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 - [ ] **An overturned early FRONT passes the cooldown (CLAUDE.md §7.26)** — uncommitted, `lib/orient-engine.js` (+ knob list in
   `fitting-room/app.js`). Unit + replay green; needs the test Worker deployed and 360s recorded (one with a pause at the back).
   Open, found in the same records: on terminalx the widget hands the room 1 of 6 photos, so §7.24/§7.25 never act there.
-- [x] **The fit read from the model's photo (CLAUDE.md §7.25)** — every shopper's since 2026-12-23 (§7.39). Before it: TEST sessions only. Deploy the test Worker
+- [x] **The fit read from the model's photo (CLAUDE.md §7.25)** — every shopper's with §7.39. Before it: TEST sessions only. Deploy the test Worker
   (`cd cloudflare/orient && npx wrangler deploy -c wrangler.preview.jsonc`), push, then one TEST clip at the recommended size and
   one a size up; the record's `ctx.fit` / `ctx.delta` say what was read and sent. Decide after: open to shoppers or reword.
-- [x] **The shirt's length across a turn (CLAUDE.md §7.24, then §7.29)** — every shopper's since 2026-12-23 (§7.39). Before it: TEST sessions only. Measure a
+- [x] **The shirt's length across a turn (CLAUDE.md §7.24, then §7.29)** — every shopper's with §7.39. Before it: TEST sessions only. Measure a
       TEST session on the pink jersey (a full turn): the hem should stay put at both swaps. `?ref_scale=0` in the room URL is the
       old behaviour. If it holds, decide whether shoppers get it too.
 - [ ] **The partial turn (CLAUDE.md §7.23)** — uncommitted in the working tree. Try it locally (a 90-degree look and back, a normal
