@@ -1,4 +1,4 @@
-// The key alone themes the button and the room (2026-12-23): brand colour from the server, else the cart button's.
+// The key alone themes the ROOM (2026-12-23): brand colour from the server, else the cart button's. The button keeps its own.
 import fs from "node:fs";
 import { JSDOM } from "jsdom";
 const src = fs.readFileSync(new URL("../widget/pear-widget.js", import.meta.url), "utf8");
@@ -33,7 +33,7 @@ async function run(answer, attrs = "") {
 const session = (color) => ({ ok: true, token: "bt1.x.y", expires_in: 1800, color });
 const red = await run(session("#e21836"));
 ok(red.buttons === 1, "one button, beside add-to-cart and not beside checkout: " + red.buttons);
-ok(red.style.color === "rgb(226, 24, 54)" && red.style.background.startsWith("transparent"), "button outlined in the brand colour: " + red.style.color);
+ok(!red.style.color && !red.style.background && !red.style.border, "the store-page button is not recoloured (stays black)");
 ok(red.url.get("theme_primary") === "#e21836" && red.url.get("theme_accent") === "#e21836", "room themed in the brand colour");
 ok(red.url.get("theme_font") === "Rubik", "room takes the cart button's typeface: " + red.url.get("theme_font"));
 const own = await run(session(undefined));
@@ -41,6 +41,6 @@ ok(own.url.get("theme_primary") === "#000000", "no admin colour: the cart button
 const tagged = await run(session("#e21836"), [["data-pear-theme", "fox"]]);
 ok(tagged.url.get("theme") === "fox" && !tagged.url.get("theme_primary"), "an attribute on the tag wins");
 const none = await run({ ok: false, reason: "missing_key", enforced: false });
-ok(!none.url.get("theme_primary") && none.style.border === "", "no token: nothing changes");
+ok(!none.url.get("theme_primary") && none.style.border === "", "no token: no theme");
 console.log(`store-look: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
