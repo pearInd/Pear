@@ -4,7 +4,7 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
-_Last updated: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.37): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~100 MB less memory, 18 MB -> ~2 MB on the first screen. Unit 110/110, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
+_Last updated: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.37): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~90 MB less memory, 18 MB -> 3.9 MB on the first screen (1.9 on a phone). Unit 110/110, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
 
 _Earlier: 2026-12-22 · **Only a store with a key** (CLAUDE.md §7.36): `BRAND_ENFORCE=on` closes the room, the costly calls and the code e-mail to everyone without a brand key; only FOX has one._
 
@@ -71,6 +71,8 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 
 ## Waiting on you (manual steps)
 
+- [ ] **The test script needs a real key** — production enforces keys now (`BRAND_ENFORCE=on`, checked 2026-12-23): `data-pear-key="TEST"` is
+  refused and the button does not appear. Use FOX's `pk_` key from the admin, on fox.co.il; `data-pear-trace="1"` keeps the flight recorder.
 - [ ] **One real session on the new interface (CLAUDE.md §7.37)** — nothing that reaches the engine changed, but the room was not
   measured live (it spends credits). Worth a look on a real iPhone and iPad too: scrolling, the transition, the refresh.
 

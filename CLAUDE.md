@@ -2517,8 +2517,9 @@ Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` u
 - **Markers that moved:** `cart-size-variant` slices to `// Feedback Sync`; `asset-prep-gate` to `end of the item row`; `eager-composite`
   still ends at the `anglesOf` JSDoc (unused, kept for that). `mobile-ux.js` is gone: it hid
   blocks until they scrolled into view, shrank the header and tracked its corners - the page now lays out without any of the three.
-- **Measured, old vs new (local, same machine):** the first screen downloads 18 MB -> ~2 MB; the page's memory ~565 -> ~460 MB on a desktop
-  and ~550 -> ~450 on a phone size; elements 2,250 -> 1,837; endless animations 2-4 -> 0.
+- **Measured, old vs new (local, same machine, source files):** the first screen downloads 18 MB -> 3.9 MB on a desktop (2 MB of it the film) and
+  1.9 MB on a phone, which never loads it; the page's memory ~565 -> ~476 MB on a desktop, ~550 -> ~454 on a phone size; elements
+  2,250 -> 1,861; endless animations 2-4 -> 0.
 - **Not measured on the real engine** (§7.1): the camera card's CSS size changed, nothing that is sent did. One TEST session is the check.
 
 ---
