@@ -124,10 +124,12 @@
   var brandToken = "", brandTokenEnds = 0, brandJob = null, brandAsked = false;
   var brandOpen = false;                   // the server answered, and does not enforce
   var brandClosed = false;                 // the server enforces and refused this page
+  var brandColor = "";                     // the brand's colour from the admin, "" = not set
   try {
     var savedBrand = JSON.parse(w.sessionStorage.getItem(BRAND_STORE) || "null");
     if (savedBrand && typeof savedBrand.t === "string" && savedBrand.e > Date.now()) {
       brandToken = savedBrand.t; brandTokenEnds = savedBrand.e;
+      brandColor = typeof savedBrand.c === "string" ? savedBrand.c : "";
     }
   } catch (_) { /* storage blocked - ask again */ }
 
@@ -152,7 +154,8 @@
         }
         brandToken = a.token;
         brandTokenEnds = Date.now() + (Number(a.expires_in) || 0) * 1000;
-        try { w.sessionStorage.setItem(BRAND_STORE, JSON.stringify({ t: brandToken, e: brandTokenEnds })); } catch (_) { /* storage blocked */ }
+        brandColor = /^#[0-9a-f]{6}$/i.test(a.color || "") ? a.color : "";
+        try { w.sessionStorage.setItem(BRAND_STORE, JSON.stringify({ t: brandToken, e: brandTokenEnds, c: brandColor })); } catch (_) { /* storage blocked */ }
         return done(brandToken);
       }).catch(function (e) {
         console.log("[PEAR widget] no brand token:", e && e.message);
@@ -160,6 +163,43 @@
       });
     } catch (_) { return Promise.resolve(done("")); }
     return brandJob;
+  }
+
+  /* ── THE ROOM TAKES THE STORE'S COLOUR FROM THE KEY (2026-12-23) ──────────────────
+     With a brand token and no data-pear-theme / -color attribute on the tag, the ROOM is
+     themed with the brand's colour (admin), else the cart button's own, and the cart
+     button's typeface. The button on the store's page is NOT recoloured (the owner's
+     call: on FOX it stays black). An attribute on the tag still wins. No token -> nothing. */
+  var cartButton = null;                   // the first cart button we injected beside
+
+  /* "rgb(…)" -> "#rrggbb"; "" for transparent, or for a colour too light to carry text on white. */
+  function inkHex(css) {
+    var m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?/.exec(css || "");
+    if (!m || (m[4] !== undefined && Number(m[4]) < 0.5)) return "";
+    var r = +m[1], g = +m[2], b = +m[3];
+    if (0.299 * r + 0.587 * g + 0.114 * b > 200) return "";
+    return "#" + [r, g, b].map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join("");
+  }
+
+  function storeColor(atcBtn) {
+    if (brandColor) return brandColor;
+    try {
+      var cs = atcBtn && w.getComputedStyle(atcBtn);
+      return cs ? inkHex(cs.backgroundColor) || inkHex(cs.color) : "";
+    } catch (_) { return ""; }
+  }
+
+  function themeParams() {
+    if (THEME_PARAMS || !currentBrandToken()) return THEME_PARAMS;
+    var atc = cartButton;
+    var color = storeColor(atc), out = "", family = "";
+    if (color) out += "&theme_primary=" + encodeURIComponent(color) + "&theme_accent=" + encodeURIComponent(color);
+    try {
+      if (atc) family = w.getComputedStyle(atc).fontFamily.split(",")[0]
+        .replace(/["']/g, "").replace(/[-_](Regular|Medium|Bold|Light|SemiBold)$/i, "").trim();
+    } catch (_) {}
+    if (color && /^[A-Za-z][A-Za-z0-9 ]{1,39}$/.test(family)) out += "&theme_font=" + encodeURIComponent(family);
+    return out;
   }
 
   function closeForStore() {
@@ -3481,7 +3521,7 @@
       (_resuming ? "&pear_resume=1" : "") +
       (garment.prefillHW ? "&pear_hw=" + encodeURIComponent(garment.prefillHW) : "") +
       (garment.prefillGender ? "&pear_gender=" + encodeURIComponent(garment.prefillGender) : "") +
-      THEME_PARAMS;
+      themeParams();
     var src = PEAR_BASE + "/fitting-room/?" + params;
     console.log("[PEAR widget] openModal() - iframe src:", src);
 
@@ -3606,7 +3646,10 @@
       var addBtns = forms[i].querySelectorAll('button[name="add"]');
       for (var a = 0; a < addBtns.length; a++) add(addBtns[a]);
       var submitBtns = forms[i].querySelectorAll('button[type="submit"]');
-      for (var f = 0; f < submitBtns.length; f++) add(submitBtns[f]);
+      /* A cart page's own form submits "checkout" and "update" too - not places for a try-on. */
+      for (var f = 0; f < submitBtns.length; f++) {
+        if (!/^(checkout|update|goto_pp|goto_gc)$/.test(submitBtns[f].getAttribute("name") || "")) add(submitBtns[f]);
+      }
     }
     /* Priority 2 - known Add-to-Cart selectors. */
     var known = d.querySelectorAll(ATC_SELECTORS);
@@ -4105,6 +4148,7 @@
       atcBtn.parentNode.insertBefore(btn, atcBtn.nextSibling);
     }
     matchButtonToAddToCart(btn, atcBtn);
+    if (!cartButton) cartButton = atcBtn;
     atcBtn.setAttribute("data-pear-injected", "true");
   }
 

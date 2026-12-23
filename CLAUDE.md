@@ -2531,6 +2531,16 @@ Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` u
   2,250 -> 1,861; endless animations 2-4 -> 0.
 - **Not measured on the real engine** (§7.1): the camera card's CSS size changed, nothing that is sent did. One TEST session is the check.
 
+### 7.38 The key sets the store's look (2026-12-23) - nothing sent to the engine changes
+"The key should arrange everything: the button by add-to-cart, in the store's style, and the colour inside."
+- `brands.color` (`archive/supabase_setup_v19.sql`, additive; the code works without it). `/api/brand-session` answers it; the admin
+  shows and edits it, and reads it off the store's site on creation (pear-admin `lib/detect-color.js`, best effort, public https only).
+- **Widget:** with a brand token and no `data-pear-theme`/colour attributes, the ROOM gets `theme_primary`/`theme_accent`/
+  `theme_font` (`store-theme.js`, unchanged; no colour stored = the cart button's). **The button on the store's page is NOT
+  recoloured** - the owner's call the same day ("on FOX it stays black"); it was outlined red before the merge. Tag attributes
+  still win; no token = as before.
+  Submit buttons named checkout/update are not "add to cart". `store-look`.
+
 ---
 
 ## 8. MANDATORY PRE-PUSH VISUAL QA PROTOCOL
