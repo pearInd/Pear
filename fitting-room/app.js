@@ -16693,7 +16693,8 @@ function logSessionMeasurements(item, size) {
     ...measurements,                 // ← flat fields kept for the Sheets schema
   };
   console.log("[session-log] firing /api/sessions →", payload);
-  fetch("/api/sessions", {
+  // Carries the brand pass, so the server files the session under that brand's store.
+  (typeof brandFetch === "function" ? brandFetch : fetch)("/api/sessions", {
     method:  "POST",
     headers: { "Content-Type": "application/json" },
     body:    JSON.stringify(payload),

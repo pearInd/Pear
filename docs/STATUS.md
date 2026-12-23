@@ -4,6 +4,7 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
+_2026-12-23 (branch, not merged): a session is filed under its brand's store (`brands.storeOf`), so the admin's store filter follows the key. Older rows stay "unassigned"._
 _Last updated: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.37): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~90 MB less memory, 18 MB -> 3.9 MB on the first screen (1.9 on a phone). Unit 110/110, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
 
 _Earlier: 2026-12-22 · **Only a store with a key** (CLAUDE.md §7.36): `BRAND_ENFORCE=on` closes the room, the costly calls and the code e-mail to everyone without a brand key; only FOX has one._

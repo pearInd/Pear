@@ -2478,6 +2478,9 @@ The costly routes answered anyone: the CORS lock always passes (the room calls i
   the project (custom domains stay open), not by this code.
 - **What it is not:** a script outside a browser can write any Origin. The limits bound that, not this.
 - Managed from pear-admin (its `lib/brands.js`; `normalizeDomain` and `LIMIT_KINDS` are in lockstep). No Worker deploy.
+- **A session is filed under its brand's store (2026-12-23):** the room posts `/api/sessions` with the brand pass; the server sets `sessions.store_name`
+  from `brands.storeOf()` (the brand's `store_name`, else its name; never the request body). pear-admin filters and counts by the same rule. No pass or a
+  failed read saves the row untagged. `brand-store`.
 
 ### 7.37 The room's interface, rebuilt - one system, no glass (2026-12-23, UI only)
 The owner: "go over everything, it looks partly like AI slop", with seven annotated screenshots. **Superseded:** the look of
