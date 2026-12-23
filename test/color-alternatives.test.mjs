@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 
 const WIDGET = readFileSync(new URL("../widget/pear-widget.js", import.meta.url), "utf8");
 const APP = readFileSync(new URL("../fitting-room/app.js", import.meta.url), "utf8");
-const BASE = "https://pear-web-demo-sigma.vercel.app";
+const BASE = "https://app.pear-ai.io";
 
 let failures = 0;
 function check(label, cond, detail) {

@@ -6,14 +6,14 @@
 
    1) SCRIPT TAG (permanent - paste ONE line into your product page/template):
 
-        <script src="https://pear-web-demo-sigma.vercel.app/widget/pear-widget.js"
+        <script src="https://app.pear-ai.io/widget/pear-widget.js"
                 data-pear-key="STORE_KEY"></script>
 
    2) BROWSER CONSOLE (instant test on ANY live site - no code changes). Open
       DevTools → Console on a product page and paste:
 
         var s=document.createElement('script');
-        s.src='https://pear-web-demo-sigma.vercel.app/widget/pear-widget.js';
+        s.src='https://app.pear-ai.io/widget/pear-widget.js';
         s.setAttribute('data-pear-key','STORE_KEY');
         document.head.appendChild(s);
 
@@ -83,14 +83,14 @@
   w.__pearWidgetLoaded = true;
 
   /* ── configuration ──────────────────────────────────────────────────────── */
-  // DOMAIN FIX: was hardcoded to pear-web-demo.vercel.app, a separate Vercel
+  // DOMAIN FIX: was hardcoded to pear-web-demo(-sigma).vercel.app, a separate Vercel
   // deployment this project no longer controls/deploys to (see troubleshooting
   // notes). This constant only matters when the normal script.src resolution
   // below fails (no document.currentScript AND no matching <script> tag found
   // in the DOM - a rare embed pattern) - but if it ever DOES kick in, it must
   // point at a domain that's actually current, or every API call/iframe src
   // the widget builds would silently target a stale build.
-  var FALLBACK_BASE = "https://pear-web-demo-sigma.vercel.app";
+  var FALLBACK_BASE = "https://app.pear-ai.io";
 
   /* Resolve the PEAR origin from this script's own src so the widget works
      against localhost / preview deployments too; fall back to production. */
@@ -107,6 +107,80 @@
 
   var STORE_KEY = (script && script.getAttribute("data-pear-key")) || "";
 
+  /* ── THE BRAND TOKEN (2026-12-22, lib/brands.js on the server) ───────────────────────
+     Ties what this shopper's session costs to the store it runs on. Asked from HERE, the
+     store's own page, because the browser stamps the request with the page's Origin - which
+     is what the server checks against the key's allowed domains. No brand key, no token.
+     The classifier runs with whatever is known at that moment; the modal opens at once when the
+     token is here or is known not to matter, else its room waits for the answer at most
+     BRAND_OPEN_WAIT_MS (openModal) - an enforcing server does not serve the room without one. A token that lands later is posted to the open room, and
+     a call the server refuses for want of one is asked again once (the classifier here, the
+     room's calls in app.js brandFetch). No token at all changes nothing unless the server
+     enforces (BRAND_ENFORCE=on): it then says so with its refusal, and this page has no
+     fitting room - closeForStore() takes the buttons away. */
+  var BRAND_STORE = "pear_brand_token:" + STORE_KEY;
+  var BRAND_RENEW_MS = 5 * 60 * 1000;      // a token this close to its end is replaced, not used
+  var BRAND_OPEN_WAIT_MS = 4000;
+  var brandToken = "", brandTokenEnds = 0, brandJob = null, brandAsked = false;
+  var brandOpen = false;                   // the server answered, and does not enforce
+  var brandClosed = false;                 // the server enforces and refused this page
+  try {
+    var savedBrand = JSON.parse(w.sessionStorage.getItem(BRAND_STORE) || "null");
+    if (savedBrand && typeof savedBrand.t === "string" && savedBrand.e > Date.now()) {
+      brandToken = savedBrand.t; brandTokenEnds = savedBrand.e;
+    }
+  } catch (_) { /* storage blocked - ask again */ }
+
+  function currentBrandToken() { return Date.now() < brandTokenEnds ? brandToken : ""; }
+
+  /* Resolves the token, or "" - never rejects. One request at a time. */
+  function ensureBrandToken(force) {
+    if (!force && Date.now() < brandTokenEnds - BRAND_RENEW_MS) return Promise.resolve(brandToken);
+    if (brandJob) return brandJob;
+    var done = function (token) { brandJob = null; return token; };
+    try {
+      brandJob = fetch(PEAR_BASE + "/api/brand-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: STORE_KEY })
+      }).then(function (r) { return r.json(); }).then(function (a) {
+        if (!a || !a.ok || typeof a.token !== "string") {
+          console.log("[PEAR widget] no brand token:", (a && a.reason) || "no answer");
+          brandOpen = !!a && a.ok === false && !a.enforced;
+          if (a && a.enforced && !currentBrandToken()) closeForStore();
+          return done(currentBrandToken());
+        }
+        brandToken = a.token;
+        brandTokenEnds = Date.now() + (Number(a.expires_in) || 0) * 1000;
+        try { w.sessionStorage.setItem(BRAND_STORE, JSON.stringify({ t: brandToken, e: brandTokenEnds })); } catch (_) { /* storage blocked */ }
+        return done(brandToken);
+      }).catch(function (e) {
+        console.log("[PEAR widget] no brand token:", e && e.message);
+        return done(currentBrandToken());
+      });
+    } catch (_) { return Promise.resolve(done("")); }
+    return brandJob;
+  }
+
+  function closeForStore() {
+    brandClosed = true;
+    d.querySelectorAll(".pear-widget-btn").forEach(function (b) { b.remove(); });
+    closeModal();
+  }
+
+  function postBrandToken(iframe, token) {
+    if (!iframe || !token || activeIframe !== iframe) return;
+    try { iframe.contentWindow.postMessage({ type: "PEAR_BRAND_TOKEN", token: token }, PEAR_BASE); } catch (_) { /* torn down */ }
+  }
+
+  /* The room asks for a fresh one when its own was refused (a session longer than the token). */
+  w.addEventListener("message", function (e) {
+    if (e.origin !== PEAR_BASE || !e.data || e.data.type !== "PEAR_BRAND_TOKEN_REQUEST") return;
+    var frame = activeIframe;
+    if (!frame || e.source !== frame.contentWindow) return;
+    ensureBrandToken(true).then(function (t) { postBrandToken(frame, t); });
+  });
+
   /* SUPPORT VIEW FROM A STORE PAGE. data-pear-debug="<PEAR_DEBUG_TOKEN>" on the embed opens
      the room in the support view (CLAUDE.md §2.11: the source room, every [PEAR] log line)
      with the orientation trace on (orient_debug=1: the swap timeline - dispatch yaw, send,
@@ -115,6 +189,10 @@
      own: the server compares it with its own token and serves the normal room on a mismatch,
      and orient_debug only switches on log lines the production build strips anyway. */
   var DEBUG_TOKEN = (script && script.getAttribute("data-pear-debug")) || "";
+
+  /* The flight recorder (CLAUDE.md §2.16) on an embed that carries a real brand key - with the
+     key "TEST" it switches on by itself, but that is no key and an enforcing server refuses it. */
+  var TRACE = !!script && script.getAttribute("data-pear-trace") === "1";
 
   /* Opt-in strict two-view gate: when data-pear-require-both-views is present (and
      not "false"), the fitting room hard-blocks go-live unless a real back image
@@ -3060,10 +3138,12 @@
     var endpoint = PEAR_BASE + "/api/classify-images";
     var scrapedBack = (hint && hint.back) || "";
     var hostSizeRunType = classifySizeRunType(extractHostSizes());
-    return fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    var ask = function (token) {
+      var headers = { "Content-Type": "application/json" };
+      if (token) headers["X-Pear-Brand"] = token;
+      return fetch(endpoint, { method: "POST", headers: headers, body: body });
+    };
+    var body = JSON.stringify({
         images: urls,
         front_image_url: (hint && hint.front) || urls[0] || "",
         back_image_url: scrapedBack,
@@ -3076,7 +3156,11 @@
            not yet hydrated). Omitted on "unknown" - never cache a guess, only a
            confidently-read run. */
         size_run_type: hostSizeRunType !== "unknown" ? hostSizeRunType : undefined
-      })
+    });
+    return ask(currentBrandToken()).then(function (r) {
+      /* 401 is only ever the brand guard: no token yet, or an expired one. */
+      if (r.status !== 401) return r;
+      return ensureBrandToken(true).then(function (t) { return t ? ask(t) : r; });
     }).then(function (r) {
       if (!r.ok) throw new Error("classify-images HTTP " + r.status);
       return r.json();
@@ -3279,6 +3363,7 @@
 
   function openModal(garment) {
     closeModal(); // never stack two modals
+    if (brandClosed) return null;
 
     /* A generated rear view is a data: URL - far past any browser's URL length limit,
        and it would be re-encoded into the iframe src for nothing. Those only ever
@@ -3303,6 +3388,7 @@
       "| size chart:", hostSizeChart ? hostSizeChart.length + " chars of raw tables (read server-side)"
         : "(no table on the page - the room keeps its default matrix)");
 
+    var openToken = currentBrandToken();
     var params =
       "garment_url=" + encodeURIComponent(garment.url) +
       "&garment_type=" + encodeURIComponent(garment.type) +
@@ -3382,6 +3468,7 @@
       (REQUIRE_BOTH_VIEWS ? "&require_both_views=1" : "") +
       (DEMO_GATE ? "&demo_gate=1" : "") +
       (STORE_KEY ? "&pear_key=" + encodeURIComponent(STORE_KEY) : "") +
+      (TRACE ? "&pear_trace=1" : "") +
       (DEBUG_TOKEN ? "&pear_debug=" + encodeURIComponent(DEBUG_TOKEN) + "&orient_debug=1" : "") +
       /* Tells the fitting room to skip registration + apply the one-time lock -
          see the "demo mode" block above. Only ever set for the marketing-site
@@ -3403,7 +3490,15 @@
 
     var iframe = d.createElement("iframe");
     iframe.className = "pear-widget-frame";
-    iframe.src = src;
+    var roomAsked = false;
+    var goToRoom = function () {
+      if (roomAsked) return;
+      roomAsked = true;
+      openToken = currentBrandToken();
+      iframe.src = src + (openToken ? "&brand_token=" + encodeURIComponent(openToken) : "");
+    };
+    if (openToken || brandOpen) goToRoom();
+    else { ensureBrandToken().then(goToRoom); setTimeout(goToRoom, BRAND_OPEN_WAIT_MS); }
     iframe.title = "PEAR virtual fitting room";
     /* the fitting room needs webcam access inside the cross-origin iframe */
     iframe.setAttribute("allow", "camera; microphone; fullscreen");
@@ -3411,7 +3506,10 @@
        HTML document), so this can't distinguish 200 from 404 - but it confirms the
        browser at least reached PEAR_BASE and got SOME response back for `src`. */
     iframe.addEventListener("load", function () {
+      if (!roomAsked) return;                      // the empty frame, before the room
       console.log("[PEAR widget] fitting-room iframe fired 'load' for:", src);
+      /* A token that arrived, or was renewed, after the URL was written. */
+      ensureBrandToken().then(function (t) { if (t !== openToken) postBrandToken(iframe, t); });
       /* A verdict that beat the room document - or a room that loaded again - gets it now (postVerdictToRoom). */
       if (iframe.__pearVerdict) {
         try {
@@ -4042,12 +4140,15 @@
 
   /* Inject beside every cart button; fall back to the <h1> when there are none. */
   function injectAllButtons() {
+    if (brandClosed) return;                       // this store has no fitting room (THE BRAND TOKEN)
     var btns = findAllAddToCartButtons();
     if (btns.length) {
       for (var i = 0; i < btns.length; i++) injectAfterButton(btns[i]);
     } else {
       injectFallbackButton();
     }
+    /* Once per page, so the token is there before the first press (THE BRAND TOKEN). */
+    if (!brandAsked && d.querySelector("[data-pear-injected]")) { brandAsked = true; ensureBrandToken(); }
   }
 
   /* Global re-inject hook - invoked by the re-embed guard at the top of the IIFE

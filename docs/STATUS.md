@@ -4,7 +4,9 @@ Living file. **Every task ends by updating it** (CLAUDE.md §9). Newest facts wi
 Hashes are on `main` unless a branch is named. Stages: *not started · in progress ·
 done · blocked*.
 
-_Last updated: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.36): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~100 MB less memory, 18 MB -> ~2 MB on the first screen. Unit 109/109, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
+_Last updated: 2026-12-23 · **the room's interface rebuilt** (CLAUDE.md §7.37): one control system, new words, the logo-to-shirt transition, a film made in code on the first screen, an app icon, a refresh keeps the shopper's place (room and widget), an account button with "Log out", the brand's colour in a few chosen places. ~100 MB less memory, 18 MB -> ~2 MB on the first screen. Unit 110/110, visual 40/40 on source and build, prompts byte-identical, no Worker deploy. **Not measured on the real engine** - your next session is the check._
+
+_Earlier: 2026-12-22 · **Only a store with a key** (CLAUDE.md §7.36): `BRAND_ENFORCE=on` closes the room, the costly calls and the code e-mail to everyone without a brand key; only FOX has one._
 
 _Earlier: 2026-11-25 (evening) · the picture's receive buffer is **150ms instead of 80** on main, for the jumps during a turn (CLAUDE.md §7.32); a local browser check confirms it applies (frames held 60 -> 129ms), unit + visual 40/40 green. **Not measured on the engine** - your next session is the check; 0.08 is the way back. §7.31 (fresh pose model per measurement) is on main (6954b3e)._
 
@@ -44,6 +46,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 
 | Workstream | Stage | Where |
 |---|---|---|
+| Brand keys, domains, usage | live; enforcement ("on") shipped 2026-12-22 at your request, only FOX has a key | main |
 | Children's sizing (kids/adult guard) | done (core); follow-ups open | main |
 | Other colours when the size is sold out (FOX) | merged to main 2026-11-26 on your "מזג", inside [PR #10](https://github.com/pearInd/Pear/pull/10) (the combined branch you tested carried this branch up to `5551984`); no Worker deploy needed (no `lib/` change). CLAUDE.md §7.33 | main |
 | Suggested size when no exact size fits (183/73 "no size" report) | merged ([PR #2](https://github.com/pearInd/Pear/pull/2), `d69562d`); follow-up [PR #3](https://github.com/pearInd/Pear/pull/3) (152/77 -> M; everyone between S and XXL gets a size); PR #4 (smaller than S -> suggested S); then a `wrangler deploy` | main + branch |
@@ -62,14 +65,24 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 | Landing / brand video | done | main `e8d2c7f` |
 | Black-screen on reopen | done | main `3a533d6`, `af5f4d4` |
 | Visual QA gate | done, known flaky (§8.5) | main |
-| The room's interface, rebuilt (2026-12-23) | done, on main; a real session is the check (CLAUDE.md §7.36) | main |
+| The room's interface, rebuilt (2026-12-23) | done, on main; a real session is the check (CLAUDE.md §7.37) | main |
 | Liquid Glass UI + consent gate | look replaced 2026-12-23 (row above); the consent gate stands | main `0827e51`, `89a5848` |
 | Store colour themes (FOX: red/white/black, flat, text by reading direction) | merged to main 2026-11-26 on your "מזג" ([PR #10](https://github.com/pearInd/Pear/pull/10)); Vercel only, no Worker deploy. **FOX's embed must add `data-pear-theme="fox"`** - without it the room is PEAR's default. 2026-11-25/26, theme only: the "verified" check, the green step line, every arrow and all hover effects removed, gender switch centred; the page is the clean white cut you chose (one 10% accent wash at the top corner). The branch also carries the similar-items work (`claude/project-thread-17ltt0`, 5551984) so one preview script shows both | main |
 
 ## Waiting on you (manual steps)
 
-- [ ] **One real session on the new interface (CLAUDE.md §7.36)** — nothing that reaches the engine changed, but the room was not
+- [ ] **One real session on the new interface (CLAUDE.md §7.37)** — nothing that reaches the engine changed, but the room was not
   measured live (it spends credits). Worth a look on a real iPhone and iPad too: scrolling, the transition, the refresh.
+
+**Brand keys (2026-12-22), in this order:**
+- [x] `archive/supabase_setup_v17.sql` ran on 2026-12-22 (project `jyhilack…`, which had been paused and was resumed first).
+- [x] `BRAND_TOKEN_SECRET` set on the Vercel project `pear` (production + preview). `BRAND_ENFORCE` is unset (= log).
+- [x] Merge approved 2026-12-22: Pear PR 16, pear-admin PR 3 (which also closes pear-admin's own unguarded copies of the costly routes with 410).
+- [x] FOX has a brand (fox.co.il), created by you 2026-12-22. fox.co.il's live pages do not load the widget yet: its embed must carry the key.
+- [ ] A brand for `platform.pear-ai.io` if its live demo should work again - its embed uses the key "TEST", which "on" refuses; the platform site must then carry the new key.
+- [ ] `pear-web-demo.vercel.app` and `pear-web-demo-sigma.vercel.app`: old copies on another Vercel account, each with a render-engine key of its own configured, open to anyone. Delete them there, or rotate the render-engine key.
+- [ ] Supabase on the free plan pauses when idle, and a paused database now closes the room on every store: Pro plan.
+
 - [x] **The new render-engine key in Vercel (2026-11-24)** — updated by you at 17:12 (Production + Preview); live with 9c4769a.
 - [x] **The 8-second measurement (CLAUDE.md §7.27)** — on main 9c4769a and live. Still to see on a real session: the render holding 5-8s.
 - [x] **The half turn (CLAUDE.md §7.28)** — reverted 2026-11-24 evening (back to 5a0cf16's turn, Worker 1ce110ae).
@@ -545,7 +558,7 @@ _Earlier (2026-10-11) · REVERTED IN PRODUCTION at the owner's request ("it does
 - **Remaining:** none recorded. New strings must go through `i18n.js`.
 
 ## The room's interface, rebuilt (2026-12-23)
-- **Stage:** done, on main. CLAUDE.md §7.36.
+- **Stage:** done, on main. CLAUDE.md §7.37.
 - **Done:** `index.html` / `style.css` written again (7,100 -> 1,100 lines of CSS); one button, field and switch for the whole room; Hebrew and
   English copy rewritten; the item row, size row and account panel; "Edit measurements" as a real button; the LIVE badge, the "Personal Fit
   Engine" pill and every ellipsis gone; timer and flip-camera on one row at every size; the logo becomes a shirt between the screens; the

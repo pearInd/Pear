@@ -203,13 +203,15 @@ page.on("response", async (r) => {
 log("product", product, "clip", clip, DRY ? "(dry)" : "(BILLED)", NO_FABRIC ? "NO-FABRIC" : "");
 await page.goto(`https://fox.co.il/products/${product}`, { waitUntil: "domcontentloaded", timeout: 60000 });
 await page.waitForTimeout(3000);
-await page.evaluate(() => {
+/* PEAR_BRAND_KEY: the store's pk_ key from the admin - an enforcing server refuses "TEST" (CLAUDE.md §7.36). */
+await page.evaluate((key) => {
   const s = document.createElement("script");
   s.src = "https://app.pear-ai.io/widget/pear-widget.js";
-  s.setAttribute("data-pear-key", "TEST");
+  s.setAttribute("data-pear-key", key);
+  s.setAttribute("data-pear-trace", "1");
   s.setAttribute("data-pear-demo", "true");
   document.body.appendChild(s);
-});
+}, process.env.PEAR_BRAND_KEY || "TEST");
 const btn = page.locator(".pear-widget-btn").first();
 await btn.waitFor({ timeout: 30000 });
 await page.waitForTimeout(2500);   // the widget's gallery scrape + classify start

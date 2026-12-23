@@ -97,7 +97,7 @@
             <span class="cart-btn__count is-empty" id="cartCount">0</span>
         </button>
         <button class="icon-btn profile-btn" id="profileBtn" type="button" hidden aria-label="החשבון שלי" title="החשבון שלי" aria-haspopup="dialog" aria-expanded="false" aria-controls="profileDropdown" data-i18n-aria="profileAria" data-i18n-title="profileAria">
-            <span class="profile-btn__disc"><svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8.7" r="3.7"/><path d="M5 19.4c.9-3.6 3.6-5.4 7-5.4s6.1 1.8 7 5.4"/></svg></span>
+            <span class="profile-btn__disc" id="profileInitial">?</span>
         </button>
     </div>
     <div class="popover cart-dropdown" id="cartDropdown" role="menu" aria-label="סל הקניות" data-i18n-aria="cartAria" hidden>
@@ -121,10 +121,16 @@
             <div class="profile-dropdown__row"><dt data-i18n="profileLabelWeight">משקל</dt><dd id="profileWeight"></dd></div>
             <div class="profile-dropdown__row"><dt data-i18n="profileLabelSize">מידה</dt><dd id="profileSize"></dd></div>
         </dl>
+        <div class="profile-dropdown__actions">
+        <button class="btn btn-outline btn-edit" id="profileEditBtn" type="button">
+            <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20l1.1-4.4L16.4 4.3a1.6 1.6 0 0 1 2.3 0l1 1a1.6 1.6 0 0 1 0 2.3L8.4 18.9 4 20ZM14.2 6.5l3.3 3.3"/></svg>
+            <span data-i18n="editMeasurementsLabel">עריכת מידות</span>
+        </button>
         <button class="btn btn-outline btn-sm" id="profileLogoutBtn" type="button">
             <svg class="lg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H6.6A1.6 1.6 0 0 0 5 5.6v12.8A1.6 1.6 0 0 0 6.6 20H10M15.5 8l4 4-4 4M19.2 12H10"/></svg>
             <span data-i18n="profileLogout">התנתקות</span>
         </button>
+        </div>
     </div>
     <div class="step-progress-track" aria-hidden="true"><div class="step-progress-fill" id="progressFill"></div></div>
 </header>

@@ -1464,7 +1464,7 @@ screenshots show `.reveal-up` sections blank until scrolled - an artifact, not a
 locked screen on wide viewports - the demo gate, not layout.
 
 ### 2.44 Liquid Glass - one material, one press, one thumb (2026-10-11)
-**The look below was replaced on 2026-12-23 (§7.36);** kept for its findings (sticky touch hover, press timing, untranslated labels).
+**The look below was replaced on 2026-12-23 (§7.37);** kept for its findings (sticky touch hover, press timing, untranslated labels).
 "Every button in one premium Apple style; whatever you press and drag works the same; no emojis; pressing should sink in
 like a bubble, not this light; Apple's fonts" - with four Liquid Glass references. The look lives in ONE layer at the end of
 `style.css` ("LIQUID GLASS - ONE MATERIAL, ONE PRESS, ONE THUMB") and the motion in `lux-interactions.js`; no control's
@@ -1595,6 +1595,7 @@ same commit. Whichever is wrong is the one that wins.
 | Size-chart sanity clamps (cm) | `lib/sizing.js: SIZE_CHART_CLAMPS` (the reader, per column) ↔ `lib/sizing.js: STORE_CHART_CLAMPS` (the overlay) ↔ `lib/store-size-charts.js: STORE_CHART_CLAMPS` (stored charts, re-applied per read) ↔ `scanner/size-chart-reader.src.js: SIZE_CHART_CLAMPS` (the scanner's reader) |
 | Size-token plausibility (`isPlausibleSizeToken`, `SIZE_TOKEN_ALPHA_RE`) | `pear-widget.js` (the size-list scrape; copied into the generated scanner parser) ↔ `lib/sizing.js` (the chart reader) |
 | Store host key (`store_size_charts.store_domain`) | `canonicalStoreHost` in `pear-widget.js` ↔ `app.js` ↔ `lib/store-size-charts.js` ↔ `scanner/size-charts.js` — **four** copies |
+| Brand domains and the limit's kinds (`normalizeDomain`, `LIMIT_KINDS`) | `lib/brands.js` here ↔ `lib/brands.js` in **pear-admin** |
 | Size-guide reader, two runtimes | `lib/sizing.js`'s grid reader (the live widget chart) ↔ `scanner/size-chart-reader.src.js` → **generated** `scanner/size-chart-parser.js` (stored charts; `npm run sync:size-chart-parser`) - `size-chart-parser-sync` §3 runs one fixture set through both |
 | Centimetre/inch unit regexes (`SIZE_CHART_CM_RE`, `SIZE_CHART_IN_RE`, `SIZE_CHART_DECLARED_IN_RE`) | `pear-widget.js` (caption tier + the inches/cm twin) ↔ `scanner/size-chart-reader.src.js` ↔ `lib/sizing.js` (cell/header tier) - `size-chart-shared-fixes` §0 |
 | The page's grid finder (`sizeChartGrid` incl. ARIA div-grids, `sizeChartTables` twin collapse, `sizeChartIsGridEl`) | `pear-widget.js` (the live collector) ↔ `scanner/size-chart-reader.src.js` (the scanner) - `size-chart-shared-fixes` §0 asserts the same text |
@@ -2452,7 +2453,33 @@ The owner: length consistent, and no triangle cuts at the sides ("like in the V-
   The rear mask used the box's edge there (`hem: "box"`, white on light), ~1% of the model's striped shorts left under the hem.
 - **The check:** a TEST session on the V-neck with a turn - the side slit, and the length front/back. Worse: revert.
 
-### 7.36 The room's interface, rebuilt - one system, no glass (2026-12-23, UI only)
+### 7.36 Brand keys, allowed domains and usage counting (2026-12-22, server + plumbing; nothing the shopper sees)
+The costly routes answered anyone: the CORS lock always passes (the room calls its own host) and `data-pear-key` was never checked.
+- **The flow (`lib/brands.js`, its header has the whole of it):** the widget asks `POST /api/brand-session` from the STORE's page
+  (the browser's Origin is what is checked) -> a signed pass, ~30 minutes -> `?brand_token=` on the room's URL -> `X-Pear-Brand` on
+  every costly call. **In the room a costly call goes through `brandFetch()`, never `fetch()`** (`(typeof brandFetch === "function" ?
+  brandFetch : fetch)` inside blocks the suites slice, §2.7); a new costly route takes `brands.guard("<kind>")` after its limiter, and a
+  kind gets a label in pear-admin's `USAGE_KINDS`. `brands` §5.4 and §7.6 hold both lists.
+- **`BRAND_ENFORCE` = off | log | on, default log:** log counts and logs beside the call and can never block or delay it. "on" refuses a
+  missing/expired pass (401), an inactive brand (403), a used-up month (429) and a server with no secret (503). Tables:
+  `archive/supabase_setup_v17.sql`.
+- **"on" IS CLOSED (the owner, 2026-12-22: "no way in except with a key"):** (1) only a `pk_` key on one of its brand's domains gets a pass -
+  "", "STORE_KEY" and "TEST" get nothing, even on the store's own page; (2) `/fitting-room` in every spelling answers the closed page
+  without a valid `?brand_token=` (the static hosting served the page at `//index.html` and `/index` - the gate sits on the directory);
+  (3) `/api/send-otp` needs the pass too, uncounted; (4) the widget takes its button away when the server refuses with
+  `enforced: true`, and a press before the pass landed waits for it (at most 4s). **An outage of ours:** a pass already signed works,
+  the last brand list is used for an hour, new passes need the database - so a paused Supabase closes the room on every store
+  within about half an hour.
+- **The flight recorder with a real key:** `data-pear-trace="1"` on the embed (key "TEST" is refused in "on"); the rig takes `PEAR_BRAND_KEY`.
+- **The monthly limit counts try-ons only** (live_session + photo_tryon, UTC month); classifier calls are counted and shown.
+- No store page (a direct /fitting-room/ link, `scanner/pregen-backs.js`) has no pass: fine in log, refused in "on".
+- **frame-ancestors:** a room opened with a valid pass may be framed by that brand's domains only; otherwise `*`.
+- **Old deployments keep their old code and the production secrets**, at their own `*.vercel.app` address: closed by Vercel Authentication on
+  the project (custom domains stay open), not by this code.
+- **What it is not:** a script outside a browser can write any Origin. The limits bound that, not this.
+- Managed from pear-admin (its `lib/brands.js`; `normalizeDomain` and `LIMIT_KINDS` are in lockstep). No Worker deploy.
+
+### 7.37 The room's interface, rebuilt - one system, no glass (2026-12-23, UI only)
 The owner: "go over everything, it looks partly like AI slop", with seven annotated screenshots. **Superseded:** the look of
 §2.43 and §2.44 (glass material, bubble press, lens thumbs) and the LIVE badge of §2.18; the reasons recorded there still hold.
 Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` untouched, no Worker deploy.
@@ -2467,8 +2494,11 @@ Nothing in Layers A-C changed: `trace:prompt --json` is byte-identical, `lib/` u
   the mark's leaf, what is moving. Everything else is neutral. As text it is `--accent-ink`; `store-theme.js` `readable()` darkens a store's
   accent only as far as 4.5:1.
 - **"Edit measurements" is a button** (`.btn-edit`: tinted, outlined, a pencil) - as an underlined line it was reported as not seen.
-- **The account button** (`#profileBtn`): a person icon at the end of the header on every screen once the shopper is known, the size form
-  included; its panel holds the details and "Log out". `logoutUser()` also clears the consent, the tried garments and the place kept for
+- **One axis** (reported: "put the video and the camera in the middle"): the live/photo switch, the stage and its hint are centred on the same
+  line at every width; a physical margin had the switch 36px off in Hebrew. A product name sits on the page's reading side (`--start`), next to
+  its picture, whatever its own language.
+- **The account button** (`#profileBtn`): the shopper's initials at the end of the header on every screen once they are known, the size
+  form included; its panel shows height, weight and size, with "Edit measurements" (the room's own button, pressed for them) and "Log out". `logoutUser()` also clears the consent, the tried garments and the place kept for
   a refresh, and stops `savePlace()` for the reload it causes - otherwise the form came back filled with whoever had just left.
   Demo mode has no user, so it has no account button.
 - **Words:** one language at a time (no "שם · Name" pairs), plural address, no dashes, no "algorithm" / "Fit Engine". The consent text is
