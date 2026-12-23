@@ -2559,7 +2559,9 @@ back at 2.6-4.0s; from 3.9s an open, collared, buttoned shirt; it stayed so thro
   on, the return's floor 430) were measured, called "works perfectly" (97089a8), and went out with the blanket revert of 11-12 (0a04764, "main
   back to the tree of 5a0cf16" - a tree older than both). Since then every BACK landed on a chest still facing the lens. Replayed on 179
   recorded clips x 4 tick phases (the real measurement and engine): on the 123 cleanly tracked ones, turns with the back on a visible chest for
-  0.25s+ **211 of 492 -> 10**, the front on a back **159 -> 15**; the same share at 0.7x, 1.3x and 1.6x.
+  0.25s+ **211 of 492 -> 10**, the front on a back **159 -> 15**; the same share at 0.7x, 1.3x and 1.6x. **Read that as the best case:** it
+  assumes a photo reaches the body 0.25s before its send (measured: 0.10-0.27s). At 0.10s: 69 -> 18 and 65 -> 24. With the 47 recordings the pose
+  model mis-tracks counted too (680 turns, 0.10s): 140 -> 81 and 170 -> 124 - less of a gain, and those turns are where it still fails.
 - **Every improvement since 10-31 ran under the TEST key only.** The owner measured with TEST, approved what he saw, and a shopper never had it:
   the garment's colour/lettering, the photo-read fit (§7.25), one garment size in both photos (§7.29 - "angles and length good"), the hem line
   (§7.30), the rear's tone (§7.34), the back named as the front (§7.35). On 12-22 the store got a real key and his next session was a shopper's: the
@@ -2580,10 +2582,14 @@ Also: the hem sentence is not spent on a top that opens in front (a button-down'
 - **NOT measured on the engine:** shorts, long pants, a long sleeve and a full look with this build, and the fast turn (r3 was cut before it). In
   the room twin (real pose model and engine, a stand-in render) shorts, the hoodie, a 1.5x turn and a held look each send one BACK and one FRONT,
   and the held look none.
-- Known limit: a mirrored pose reading on the way round (0.4% of readings) can still send the FRONT ~0.3s early; dropping such readings was tried on the
-  corpus and cost more true readings than it saved.
+- **Known limit - a mirrored pose reading at the back.** One reading that calls the back a chest sends the FRONT early, and the snap guard (§7.8) then
+  drops the TRUE reading after it. Replayed over the live engine, the reported clip does it in 2 of its 4 tick phases: the FRONT 0.1-0.4s after the
+  BACK, and the corrective BACK refused by the cooldown - the front on the back for the rest of the turn (`body-lock` §1.2 counts the swaps, not
+  this). That clip's readings come off the rendered output, not the camera; neither full rig session did it. Tried on the corpus, no net gain, not
+  shipped: dropping incoherent readings; the snap guard standing down after a reading at the side; the correction not waiting BODY_GAP_MS.
 - **Tests:** `body-lock` (the reported clip's own readings: the old rules reproduce the failure, the new send one BACK and one FRONT), `garment-facts`
-  §6-§7; `return-side` measures the landing rules with `body_lock=0`. `trace:prompt` ends with THE SHOPPER'S WIRE. **Needs a `wrangler deploy` first.**
+  §6-§7; `return-side` measures the landing rules with `body_lock=0`. `trace:prompt` ends with THE SHOPPER'S WIRE. **Deployed 2026-12-23: Worker 387d30b1** (rollback cfb9e170),
+  16 replays of `body-lock-poses.json` over wss://rt.pear-ai.io/orient identical to this tree.
 - The rig: `VideoFrame` on a clip in mid-seek threw and left the camera dead - skipped now; frames at 480 wide through the 8s window.
 
 ### 7.40 The back holds to the side - the return's floor 900 -> 430 (2026-11-07, Layer C)
