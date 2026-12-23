@@ -127,9 +127,11 @@
   var brandColor = "";                     // the brand's colour from the admin, "" = not set
   try {
     var savedBrand = JSON.parse(w.sessionStorage.getItem(BRAND_STORE) || "null");
-    if (savedBrand && typeof savedBrand.t === "string" && savedBrand.e > Date.now()) {
-      brandToken = savedBrand.t; brandTokenEnds = savedBrand.e;
-      brandColor = typeof savedBrand.c === "string" ? savedBrand.c : "";
+    /* A pass saved with no colour field was written by the widget before the colour
+       existed. Reusing it themed the room from the add-to-cart button - black on FOX,
+       reported 2026-12-23 - so it is asked again instead. */
+    if (savedBrand && typeof savedBrand.t === "string" && typeof savedBrand.c === "string" && savedBrand.e > Date.now()) {
+      brandToken = savedBrand.t; brandTokenEnds = savedBrand.e; brandColor = savedBrand.c;
     }
   } catch (_) { /* storage blocked - ask again */ }
 
@@ -3520,8 +3522,7 @@
          type them again. The room only pre-fills its empty form with them. */
       (_resuming ? "&pear_resume=1" : "") +
       (garment.prefillHW ? "&pear_hw=" + encodeURIComponent(garment.prefillHW) : "") +
-      (garment.prefillGender ? "&pear_gender=" + encodeURIComponent(garment.prefillGender) : "") +
-      themeParams();
+      (garment.prefillGender ? "&pear_gender=" + encodeURIComponent(garment.prefillGender) : "");
     var src = PEAR_BASE + "/fitting-room/?" + params;
     console.log("[PEAR widget] openModal() - iframe src:", src);
 
@@ -3535,7 +3536,9 @@
       if (roomAsked) return;
       roomAsked = true;
       openToken = currentBrandToken();
-      iframe.src = src + (openToken ? "&brand_token=" + encodeURIComponent(openToken) : "");
+      /* The theme is read HERE, not at the press: a press before the pass landed had no
+         colour yet and opened the room unthemed. */
+      iframe.src = src + themeParams() + (openToken ? "&brand_token=" + encodeURIComponent(openToken) : "");
     };
     if (openToken || brandOpen) goToRoom();
     else { ensureBrandToken().then(goToRoom); setTimeout(goToRoom, BRAND_OPEN_WAIT_MS); }
