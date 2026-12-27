@@ -43,7 +43,7 @@ for (const cam of [90, 160]) {
   check("§1.5 ...beside the person it is, at any camera height", near && Math.abs(near.height - 200) < 5, near);
 }
 
-/* The points the model really located (2026-12-27, the preview) in five scenes composed with a known
+/* The points the model really located (2026-12-27, the preview) in ten scenes composed with a known
    height, plus Yair's own photo (200 cm) - which no object in it can measure. */
 {
   const located = (crown_y, sole_y, ...refs) => ({ person_visible: true, full_body: true, upright: true, crown_y, sole_y,
@@ -54,6 +54,12 @@ for (const cam of [90, 160]) {
     [200, located(199, 808, ["door", 268, 693], ["door_handle", 481, 693])],
     [190, located(184, 745, ["door", 232, 648], ["door_handle", 441, 648], ["dining_table", 513, 725])],
     [178, located(211, 768, ["dining_table", 511, 709])],
+    /* Beside the door, the camera 90-160 cm up. */
+    [165, located(210, 698, ["door", 122, 678], ["door_handle", 401, 678])],
+    [184, located(363, 905, ["door", 313, 869], ["door_handle", 591, 869])],
+    [200, located(128, 693, ["door", 143, 668], ["door_handle", 415, 668])],
+    [175, located(359, 875, ["door", 285, 841], ["door_handle", 564, 841])],
+    [192, located(254, 801, ["door", 236, 776], ["door_handle", 506, 776])],
   ]) {
     const m = readScale(raw);
     check(`§1.6 a ${truth} cm body reads within 8 cm`, m && Math.abs(m.height - truth) <= 8, m);
@@ -72,8 +78,8 @@ check("§2.6 an unknown kind is not a ruler", measureHeight({ ...scene(180), ref
 check("§2.7 junk", measureHeight(null) === null && measureHeight({}) === null && measureHeight({ ...scene(180), references: "x" }) === null);
 
 console.log("\n── §3 the measurement against the proportions ──");
-check("§3.1 they agree: between the two, nearer the measured", (() => { const h = settleHeight({ height: 186, spread: 5 }, 181); return h > 183.5 && h < 186; })());
-check("§3.2 they contradict: no height (a 200 cm man who looks 184)", settleHeight({ height: 200, spread: 6 }, 184) === null);
+check("§3.1 the measured height is the answer, not an average with the reading", settleHeight({ height: 200, spread: 6 }, 184) === 200);
+check("§3.2 they contradict outright: no height", settleHeight({ height: 212, spread: 6 }, 170) === null);
 check("§3.3 nothing measured: no height", settleHeight(null, 178) === null);
 
 console.log("\n── §4 the call ──");
@@ -91,7 +97,7 @@ console.log("\n── §4 the call ──");
     return { a, scaleCalls };
   };
   const ok = await run(scene(184, { refs: [["door", 330]] }));
-  check("§4.1 a measured height fills, the weight at that height", ok.a.ok && ok.a.height >= 182 && ok.a.height <= 184
+  check("§4.1 a measured height fills, the weight at that height", ok.a.ok && ok.a.height >= 183 && ok.a.height <= 185
     && Math.abs(ok.a.weight - 24 * (ok.a.height / 100) ** 2) <= 1, ok);
   check("§4.2 one extra call", ok.scaleCalls === 1);
   check("§4.3 nothing to measure from → need_height, never a guess", (await run(scene(180))).a.reason === "need_height");
