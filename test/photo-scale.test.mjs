@@ -1,7 +1,7 @@
 /* The height measured from the photo's background (lib/photo-scale.js), on scenes projected here:
    a camera of a known height and tilt-free view, bodies and objects at known depths. */
 import { readFileSync } from "node:fs";
-import { measureHeight, settleHeight, REFERENCE_SIZES } from "../lib/photo-scale.js";
+import { readScale, measureHeight, settleHeight, REFERENCE_SIZES } from "../lib/photo-scale.js";
 import { estimateBodyFromPhoto, sanitizeBodyEstimateRequest } from "../lib/body-estimate.js";
 
 let fails = 0;
@@ -14,24 +14,20 @@ const check = (label, cond, detail) => {
 /* y on the 0-1000 scale of a point `h` cm above the floor, `z` cm from a camera `cam` cm high. */
 const F = 900, HORIZON = 420;
 const y = (h, z, cam) => HORIZON + (F * (cam - h)) / z;
-/* A floor board `x` cm to the side, from 250 to 500 cm away. */
-const board = (x, cam) => [250, 500].flatMap((z) => [500 + (1200 * x) / z, y(0, z, cam)]);
 const scene = (height, { cam = 130, z = 300, refs = [] } = {}) => ({
   person_visible: true, full_body: true, upright: true,
   crown_y: y(height, z, cam), sole_y: y(0, z, cam),
-  receding_pairs: [-1, 1].map((side) => ({ edge_a: board(side * 60, cam), edge_b: board(side * 150, cam) })),
   references: refs.map(([kind, at, cm]) => ({ kind, top_y: y(cm ?? REFERENCE_SIZES[kind][0], at, cam), bottom_y: y(0, at, cam) })),
 });
 
 console.log("\n── §1 the measurement ──");
 for (const h of [155, 175, 200]) {
-  const m = measureHeight(scene(h, { refs: [["door", 450]] }));
-  check(`§1.1 ${h} cm is measured as ${h}, with the door a metre and a half behind`, m && Math.abs(m.height - h) < 0.5, m);
+  const m = measureHeight(scene(h, { refs: [["door", 330]] }));
+  check(`§1.1 ${h} cm is measured as ${h}, standing by the door`, m && Math.abs(m.height - h) < 1, m);
 }
 for (const cam of [90, 160]) {
-  const m = measureHeight(scene(183, { cam, refs: [["dining_table", 380], ["chair_seat", 340]] }));
-  /* Not to the millimetre: the usual camera height (125) pulls a little against the edges. */
-  check(`§1.2 the camera's height cancels (${cam} cm)`, m && Math.abs(m.height - 183) < 1.5, m);
+  const m = measureHeight(scene(183, { cam, refs: [["dining_table", 310], ["chair_seat", 320]] }));
+  check(`§1.2 the camera's height hardly matters beside the person (${cam} cm)`, m && Math.abs(m.height - 183) < 4, m);
 }
 {
   const s = scene(172); const body = s.sole_y - s.crown_y;
@@ -41,21 +37,37 @@ for (const cam of [90, 160]) {
 }
 
 {
-  const s = scene(200, { cam: 95, refs: [["door", 450]] });
-  const far = measureHeight({ ...s, receding_pairs: [] });
-  check("§1.4 a door far behind with no edges to place the horizon by is not a measurement", far === null, far);
-  const near = measureHeight({ ...scene(200, { cam: 95, refs: [["door", 320]] }), receding_pairs: [] });
-  check("§1.5 ...beside the person it is: the horizon hardly matters there", near && Math.abs(near.height - 200) < 5, near);
-  const bad = measureHeight({ ...s, receding_pairs: [{ edge_a: [0, 0, 0, 900], edge_b: [500, 0, 500, 900] }, { edge_a: [1, 2], edge_b: null }] });
-  check("§1.6 edges that never meet, or are malformed, place nothing", bad === null, bad);
+  const far = measureHeight(scene(200, { cam: 125, z: 250, refs: [["door", 560]] }));
+  check("§1.4 a door alone, far behind, is not a measurement: the camera's height is not known", far === null, far);
+  const near = measureHeight(scene(200, { cam: 95, refs: [["door", 320]] }));
+  check("§1.5 ...beside the person it is, at any camera height", near && Math.abs(near.height - 200) < 5, near);
+}
+
+/* The points the model really located (2026-12-27, the preview) in five scenes composed with a known
+   height, plus Yair's own photo (200 cm) - which no object in it can measure. */
+{
+  const located = (crown_y, sole_y, ...refs) => ({ person_visible: true, full_body: true, upright: true, crown_y, sole_y,
+    references: refs.map(([kind, top_y, bottom_y]) => ({ kind, top_y, bottom_y })) });
+  for (const [truth, raw] of [
+    [172, located(284, 815, ["door", 268, 678], ["door_handle", 478, 678])],
+    [184, located(240, 812, ["door", 262, 678], ["door_handle", 470, 678])],
+    [200, located(199, 808, ["door", 268, 693], ["door_handle", 481, 693])],
+    [190, located(184, 745, ["door", 232, 648], ["door_handle", 441, 648], ["dining_table", 513, 725])],
+    [178, located(211, 768, ["dining_table", 511, 709])],
+  ]) {
+    const m = readScale(raw);
+    check(`§1.6 a ${truth} cm body reads within 8 cm`, m && Math.abs(m.height - truth) <= 8, m);
+  }
+  const y = readScale(located(63, 938, ["coffee_table", 715, 898], ["sofa_seat", 665, 865]));
+  check("§1.7 a sofa and a coffee table are no ruler", measureHeight(located(63, 938, ["coffee_table", 715, 898], ["sofa_seat", 665, 865])) === null, y);
 }
 
 console.log("\n── §2 it abstains ──");
 check("§2.1 nothing of a known size", measureHeight(scene(180)) === null);
 check("§2.2 a sofa alone: sofas differ too much", measureHeight(scene(180, { refs: [["sofa_seat", 400]] })) === null);
-check("§2.3 objects that contradict each other", measureHeight(scene(180, { refs: [["door", 450, 170], ["dining_table", 380, 95]] })) === null);
-check("§2.4 a cropped body", measureHeight({ ...scene(180, { refs: [["door", 450]] }), full_body: false }) === null);
-check("§2.5 a sitting body", measureHeight({ ...scene(180, { refs: [["door", 450]] }), upright: false }) === null);
+check("§2.3 objects that contradict each other", measureHeight(scene(180, { refs: [["door", 320, 165], ["dining_table", 310, 95]] })) === null);
+check("§2.4 a cropped body", measureHeight({ ...scene(180, { refs: [["door", 330]] }), full_body: false }) === null);
+check("§2.5 a sitting body", measureHeight({ ...scene(180, { refs: [["door", 330]] }), upright: false }) === null);
 check("§2.6 an unknown kind is not a ruler", measureHeight({ ...scene(180), references: [{ kind: "constructor", top_y: 100, bottom_y: 800 }] }) === null);
 check("§2.7 junk", measureHeight(null) === null && measureHeight({}) === null && measureHeight({ ...scene(180), references: "x" }) === null);
 
@@ -78,7 +90,7 @@ console.log("\n── §4 the call ──");
     }, { samples: 3 });
     return { a, scaleCalls };
   };
-  const ok = await run(scene(184, { refs: [["door", 450]] }));
+  const ok = await run(scene(184, { refs: [["door", 330]] }));
   check("§4.1 a measured height fills, the weight at that height", ok.a.ok && ok.a.height >= 182 && ok.a.height <= 184
     && Math.abs(ok.a.weight - 24 * (ok.a.height / 100) ** 2) <= 1, ok);
   check("§4.2 one extra call", ok.scaleCalls === 1);
