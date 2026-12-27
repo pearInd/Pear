@@ -2729,7 +2729,7 @@ function setupPhotoEstimate() {
     status.textContent = key ? t(key) : "";
     if (key) status.setAttribute("data-i18n", key); else status.removeAttribute("data-i18n");
     status.hidden = !key;
-    status.classList.toggle("is-error", key === "photoEstimateFailed" || key === "photoCamDenied");
+    status.classList.toggle("is-error", key === "photoEstimateFailed" || key === "photoEstimateNeedHeight" || key === "photoCamDenied");
   };
   const setLabel = (key) => {
     if (!label) return;
@@ -2751,7 +2751,8 @@ function setupPhotoEstimate() {
     if (busy) return;
     if (!menu.hidden) { setMenu(false); return; }
     if (!PHOTO_ESTIMATE_FIELDS.some(isEmpty)) { say("photoEstimateFull"); return; }
-    say(null);
+    /* A typed height is the scale a photo lacks - every other number comes out better with it. */
+    say(isEmpty("height") ? "photoEstimateHeightTip" : null);
     setMenu(true);
   });
   document.addEventListener("click", (e) => {
@@ -2810,7 +2811,8 @@ function setupPhotoEstimate() {
     if (!answer || answer.ok !== true) {
       console.log(`[PEAR] photo estimate - nothing filled (${answer?.reason || "no answer"})`);
       setLabel("photoEstimateBtn");
-      say("photoEstimateFailed");
+      /* A cropped photo with no typed height has no scale: say what fixes it, not just that it failed. */
+      say(answer?.reason === "need_height" ? "photoEstimateNeedHeight" : "photoEstimateFailed");
       return;
     }
 

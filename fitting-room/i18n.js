@@ -109,6 +109,8 @@ const I18N = {
   photoEstimateNote:         { he: "התמונה משמשת לחישוב בלבד ואינה נשמרת", en: "The photo is used only for this and isn't stored" },
   photoEstimateDone:         { he: "בדקו את המספרים ותקנו אם צריך", en: "Check the numbers and correct them if needed" },
   photoEstimateFailed:       { he: "לא הצלחנו להעריך מהתמונה. נסו תמונה של כל הגוף, או מלאו ידנית.", en: "We couldn't estimate from this photo. Try a full-body photo, or fill in the fields." },
+  photoEstimateHeightTip:    { he: "טיפ: הקלידו קודם גובה, וההערכה מהתמונה תהיה מדויקת הרבה יותר", en: "Tip: type your height first and the photo estimate gets much more accurate" },
+  photoEstimateNeedHeight:   { he: "בתמונה הזו לא רואים את כל הגוף. הקלידו גובה, או צלמו מהראש ועד כפות הרגליים.", en: "This photo doesn't show your whole body. Type your height, or take a photo from head to feet." },
   photoEstimateFull:         { he: "כל המידות כבר מלאות. מחקו מידה כדי להעריך אותה מתמונה.", en: "Every measurement is already filled in. Clear one to estimate it from a photo." },
   photoSourceCamera:         { he: "צילום עכשיו", en: "Take a photo" },
   photoSourcePhoto:          { he: "בחירת תמונה", en: "Choose a photo" },
