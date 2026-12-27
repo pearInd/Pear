@@ -2716,6 +2716,14 @@ function setupPhotoEstimate() {
   if (!btn || !menu) return;
   const tagOf = (id) => $(`${id}EstimateTag`);
   let busy = false;
+  /* The photo whose height could not be measured, in memory only: typing the height finishes
+     that same photo, with no second pick. Any new photo replaces it. */
+  let waitingPhoto = null;
+  $("height")?.addEventListener("change", () => {
+    const h = known("height");
+    if (!waitingPhoto || busy || h == null || h < 120 || h > 220) return;
+    estimate(waitingPhoto);
+  });
 
   // A field the shopper edits is theirs again - its tag goes.
   PHOTO_ESTIMATE_FIELDS.forEach((id) => {
@@ -2780,6 +2788,7 @@ function setupPhotoEstimate() {
 
   async function estimate(source) {
     busy = true;
+    waitingPhoto = null;
     btn.classList.add("is-busy");
     btn.setAttribute("aria-busy", "true");
     setLabel("photoEstimateBusy");
@@ -2811,8 +2820,13 @@ function setupPhotoEstimate() {
     if (!answer || answer.ok !== true) {
       console.log(`[PEAR] photo estimate - nothing filled (${answer?.reason || "no answer"})`);
       setLabel("photoEstimateBtn");
-      /* A cropped photo with no typed height has no scale: say what fixes it, not just that it failed. */
-      say(answer?.reason === "need_height" ? "photoEstimateNeedHeight" : "photoEstimateFailed");
+      /* A photo the height cannot be measured from: ask for the height, and keep the photo for it. */
+      const needHeight = answer?.reason === "need_height";
+      say(needHeight ? "photoEstimateNeedHeight" : "photoEstimateFailed");
+      if (needHeight) {
+        waitingPhoto = source;
+        if (isEmpty("height")) $("height")?.focus();
+      }
       return;
     }
 
