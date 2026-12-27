@@ -14,9 +14,12 @@ const check = (label, cond, detail) => {
 /* y on the 0-1000 scale of a point `h` cm above the floor, `z` cm from a camera `cam` cm high. */
 const F = 900, HORIZON = 420;
 const y = (h, z, cam) => HORIZON + (F * (cam - h)) / z;
+/* A floor board `x` cm to the side, from 250 to 500 cm away. */
+const board = (x, cam) => [250, 500].flatMap((z) => [500 + (1200 * x) / z, y(0, z, cam)]);
 const scene = (height, { cam = 130, z = 300, refs = [] } = {}) => ({
   person_visible: true, full_body: true, upright: true,
-  crown_y: y(height, z, cam), sole_y: y(0, z, cam), horizon_y: HORIZON,
+  crown_y: y(height, z, cam), sole_y: y(0, z, cam),
+  receding_pairs: [-1, 1].map((side) => ({ edge_a: board(side * 60, cam), edge_b: board(side * 150, cam) })),
   references: refs.map(([kind, at, cm]) => ({ kind, top_y: y(cm ?? REFERENCE_SIZES[kind][0], at, cam), bottom_y: y(0, at, cam) })),
 });
 
@@ -27,13 +30,24 @@ for (const h of [155, 175, 200]) {
 }
 for (const cam of [90, 160]) {
   const m = measureHeight(scene(183, { cam, refs: [["dining_table", 380], ["chair_seat", 340]] }));
-  check(`§1.2 the camera's height cancels (${cam} cm)`, m && Math.abs(m.height - 183) < 0.5, m);
+  /* Not to the millimetre: the usual camera height (125) pulls a little against the edges. */
+  check(`§1.2 the camera's height cancels (${cam} cm)`, m && Math.abs(m.height - 183) < 1.5, m);
 }
 {
   const s = scene(172); const body = s.sole_y - s.crown_y;
   s.references = [{ kind: "phone", top_y: 300, bottom_y: 300 + (body * 15.3) / 172 }];
   const m = measureHeight(s);
   check("§1.3 a phone alone is too short a ruler", m === null, m);
+}
+
+{
+  const s = scene(200, { cam: 95, refs: [["door", 450]] });
+  const far = measureHeight({ ...s, receding_pairs: [] });
+  check("§1.4 a door far behind with no edges to place the horizon by is not a measurement", far === null, far);
+  const near = measureHeight({ ...scene(200, { cam: 95, refs: [["door", 320]] }), receding_pairs: [] });
+  check("§1.5 ...beside the person it is: the horizon hardly matters there", near && Math.abs(near.height - 200) < 5, near);
+  const bad = measureHeight({ ...s, receding_pairs: [{ edge_a: [0, 0, 0, 900], edge_b: [500, 0, 500, 900] }, { edge_a: [1, 2], edge_b: null }] });
+  check("§1.6 edges that never meet, or are malformed, place nothing", bad === null, bad);
 }
 
 console.log("\n── §2 it abstains ──");
