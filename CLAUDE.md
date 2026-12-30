@@ -1936,6 +1936,7 @@ one colour or a colour that never stops. On the real PEAK photos: 0.905 front / 
 0.920, 0.895). TEST records' `ctx.ref` carry `hem: "photo" | "box"`. `garment-box` §6h.
 
 ### 7.11 The whole body before the measurement (2026-10-18, the owner's rule) - OFF BY DEFAULT the same evening
+**On for everyone again since 2026-12-30, with the baseline taught only by the confirming hold: §7.42.** What follows is the first cut.
 **Turned off by default** after the sessions that followed it (u23 and two at 21:00): "the back/front got ruined - put it back
 as it was, keep the shirt as now". The orientation code was the "amazing" session's (cc37cb9) throughout; the full-body gate was
 the one change in the path that feeds it - the owner stood twice as far (a smaller body for the lite model) and the gate taught
@@ -2656,6 +2657,25 @@ the chest at 41-65 degrees in every clip read (11-07 x3, 10-18 c06-c08; c07 drew
   fixed above), PEAK held to ~70 degrees at a low lag (0.91s); n5 (mw6yo1ab) was degraded (camera 9 fps, readings 450ms apart
   jumping from 49 degrees to the side, the engine's control channel closed before the FRONT) and its BACK went out on the side
   reading, where the old rule fires too. A clean PEAK session after the Worker deploy is the check.
+
+### 7.42 The measurement starts only on a whole body, held (2026-12-30) - NOT YET MEASURED ON THE ENGINE
+The owner: "it starts too early - it should start only when the whole body is inside the frame."
+- **What started it before:** a top asked for shoulders + hips, a bottom for hips + knees, at visibility 0.78, in 4 readings ~120ms apart
+  (~0.5s) - with no check that the points were INSIDE the frame, none on head or feet; after 12s it started anyway; a self-timer counted from
+  the press; nothing looked again at the reveal, 6-15s later.
+- **Now (`awaitBodyPresence()` -> `holdFullBody()`, app.js; `?full_body=0` is the old gate):** nose, shoulders, hips, knees, ankles at
+  visibility 0.5+ (shoulders/hips still pass the 0.78 torso rule), heels and toes by position, and an estimated top of the head
+  (`HEAD_CROWN_RATIO`), all at least 2% inside the frame (the crown: inside it), for `FULL_BODY_HOLD_MS` (800) and 4+ readings; any miss restarts
+  the hold. Position decides, not visibility: on one photo cropped step by step, cut-off toes read y 1.00 at visibility 0.97.
+- **The words** (`fullBodyGuidance()`, i18n he/en): nobody / feet / head / side / step back / "stand still". 45s without a whole body: no
+  session, nothing billed, the button comes back. No pose model: the gate degrades as before (§2.5).
+- **A self-timer's numbers start after the gate**, and **the reveal looks once more** (`holdRevealForBody()`): whole -> opens in the same
+  task; otherwise the guidance again for up to 8s, then the session closes unsaved. A camera whose picture changed shape at the connect
+  (§2.35) is not refused for it. The 8s window, the prompt, the reference, the engine and the Worker are untouched.
+- **Why §7.11 was turned off, and what is different:** the shoulder baseline was taught while the shopper walked back. Now only the hold
+  teaches it, from a fresh state (`teachSquareOnBaseline()`). **The other half of that advice is open:** a turn at full-body distance has not
+  been measured on the real engine - do it (§7.1) before this goes to main; ruined turns: `?full_body=0`, then revert the default.
+- `body-presence-gate` §9, `live-timer`, `torso-twist` §4.3c. A clip cut at the feet (the rig's u20/u21/u22/vneck/yellow) needs `full_body=0`.
 
 ---
 

@@ -7768,6 +7768,7 @@ function resetTryOnSession() {
   _poseFacingSep = null; _poseFacingAt = 0; _poseTorsoLostAt = 0;
   _poseOrd = null; _poseOrdAt = 0;
   if (typeof _poseHeadOut !== "undefined") _poseHeadOut = false;
+  if (typeof _fullBodyConfirmed !== "undefined") { _fullBodyConfirmed = null; _revealHoldGen = null; }
   /* EVERY SESSION STARTS FROM THE STATE THE PAGE'S FIRST ONE DID (2026-10-18). The owner: "the first measurement was perfect -
      make the rest like it". Three sessions in one page (mve7qrij, mve7rdka, mve7rxzh): the first learned the shoulder
      baseline in its own gate and read the shoulder order through the whole turn; the second and third started from the
@@ -17100,11 +17101,13 @@ function liveTimerConnected() {
  */
 function revealAfterCountdown(gen) {
   const plan = _liveTimerPlan;
-  if (!plan) { startBillingWindow(gen); return; }
+  /* The measurement opens only on a whole body (holdRevealForBody). typeof-guarded: live-timer runs this block alone. */
+  const open = () => (typeof holdRevealForBody === "function" ? holdRevealForBody(gen, () => startBillingWindow(gen)) : startBillingWindow(gen));
+  if (!plan) { open(); return; }
   if (plan.heldGen === gen) return;
   plan.heldGen = gen;
   const cd = _goCountdown;
-  if (!cd || !cd.running) { _liveTimerPlan = null; startBillingWindow(gen); return; }
+  if (!cd || !cd.running) { _liveTimerPlan = null; open(); return; }
   if (typeof firstFrameGuardTimer !== "undefined" && firstFrameGuardTimer) {
     clearTimeout(firstFrameGuardTimer); firstFrameGuardTimer = null;
   }
@@ -17114,7 +17117,7 @@ function revealAfterCountdown(gen) {
     if (gen !== sessionGen) return;          // torn down during the hold
     if (_liveTimerPlan === plan) _liveTimerPlan = null;
     cd.close();
-    startBillingWindow(gen);
+    open();
   });
 }
 
@@ -18446,7 +18449,9 @@ async function goLive() {
     _liveTimerPlan = { seconds: liveTimerSec, mode: liveTimer, heldGen: null };
     setLiveTimerMenu(false);
     if (typeof traceOrient === "function") traceOrient("timer", { s: liveTimerSec, mode: liveTimer });
-    runGoCountdown(liveTimerSec, liveTimer);
+    /* THE NUMBERS START ONCE THE WHOLE BODY IS IN FRAME (2026-12-30): under the full-body gate the stage waits for it (below);
+       it draws over the gate's guidance, and a count that ran while the feet were still cut off would start too early. */
+    if (!(typeof fullBodyGateEnabled === "function" && fullBodyGateEnabled())) runGoCountdown(liveTimerSec, liveTimer);
     /* A press before the preview warm-up finished: warm it now, under the countdown, rather than
        leave the pose model's heavy first inference for the fitting (see warmPoseInference()). */
     if (typeof warmPoseInference === "function") warmPoseInference();
@@ -18506,7 +18511,8 @@ async function goLive() {
        UNLIKE the black-screen check, this one NEVER REFUSES. It delays, shows the
        "step into frame" overlay while it waits, and proceeds anyway on timeout or with
        no usable detector - see awaitBodyPresence(). A shopper the model cannot see must
-       still get their try-on. */
+       still get their try-on. ONE EXCEPTION: a pose model that answers and does not see the whole
+       body, head to feet, starts nothing ("not-full" below). */
     /* ...and under a self-timer too, as on main. It was skipped there for one day (2026-09-29) so
        the session could connect at the press - and a session opened while the shopper was still
        walking back had no legs in frame: the render invented them (long trousers and shoes, the
@@ -18523,15 +18529,18 @@ async function goLive() {
     /* THE WHOLE BODY WAS NOT IN FRAME (awaitBodyPresence's full-body rule, 2026-10-18): no session opens - nothing was minted
        or billed - and the shopper is told how to stand, exactly as the black screen above is. */
     if (presence === "not-full") {
-      showCamError("לא רואים את כל הגוף בפריים. התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים, ונסו שוב.");
+      showCamError(t("presenceNotFull"));
       /* A TEST session posts its record now - no session will end to post it, and "it wouldn't let me measure" needs it. */
       if (typeof traceSessionEnd === "function") traceSessionEnd("not-full");
       return;   // finally{} resets busy, the capture button and any self-timer; no billed session opened
     }
+    /* The room was closed or left while the gate waited: nothing opens behind the shopper. */
+    if (presence === "aborted") { if (typeof traceSessionEnd === "function") traceSessionEnd("left"); return; }
     if (presence !== "present") {
       console.warn(`[go-live] presence gate did not confirm (${presence}) - continuing`);
     }
     hidePresenceOverlay();   // belt-and-braces: never leave it over a live session
+    if (_liveTimerPlan && !_goCountdown) runGoCountdown(_liveTimerPlan.seconds, _liveTimerPlan.mode);
 
     /* BUG FIX (cross-run mode persistence): a PREVIOUS session in this same page load
        may have downgraded currentAngle to "front" below (watcher couldn't arm that
@@ -19085,20 +19094,30 @@ function presenceFromPoseResult(result, category) {
    and the head, knees and ankles at FULL_BODY_MIN_VISIBILITY - BlazePose reads ankles less surely than shoulders even in
    full view, and the in-frame test is what tells a cut-off foot from a visible one. Measured on the owner's clips before
    it shipped (CLAUDE.md §7.11). Only the GO-LIVE gate asks this; the mid-session watcher (startPresenceWatcher) keeps the
-   torso rule, so a turn or a step never dims a session already running. OFF BY DEFAULT since the same evening (see
-   fullBodyGateEnabled - the owner: "the back/front got ruined, put it back"); `?full_body=1` turns it on. */
+   torso rule, so a turn or a step never dims a session already running.
+   ON FOR EVERYONE SINCE 2026-12-30 (the owner: "it starts too early - only when the whole body is inside the frame"). It had
+   been turned off the evening it shipped ("the back/front got ruined, put it back"), and the cause found then is what changed
+   before it came back: the gate taught the shoulder baseline WHILE THE SHOPPER WALKED BACK. Now only the readings of the hold
+   that opens the gate teach it (holdFullBody). `?full_body=0` is the torso gate.
+   THE FEET AND THE TOP OF THE HEAD are asked for too, since the ankles and the nose can be in frame with both cut off. Measured
+   through the room's lite model on one full-length photo cropped step by step: with the toes at the frame's edge they read
+   y 0.98-1.00 at visibility 0.97 (the ankles still 0.94), so only the POSITION tells; heels read 0.55-0.8 in plain sight, so
+   heels and toes are asked for position alone. The model has no point for the top of the head: it sits about HEAD_CROWN_RATIO
+   of the nose-to-shoulder distance above the nose (0.65 on that photo - cropped at the crown it reads 0). */
 const FULL_BODY_PARTS = Object.freeze([
   ["head", [0]], ["shoulders", [11, 12]], ["hips", [23, 24]], ["knees", [25, 26]], ["ankles", [27, 28]],
 ]);
+const FULL_BODY_FEET = Object.freeze([29, 30, 31, 32]);   // heels and toes: inside the frame, whatever their visibility
 const FULL_BODY_MIN_VISIBILITY = 0.5;
-const FULL_BODY_EDGE = 0.01;
+const FULL_BODY_EDGE = 0.02;            // the margin kept from every edge, as a share of the frame
+const HEAD_CROWN_RATIO = 0.65;
+const FULL_BODY_HOLD_MS = 800;          // the whole body, without a break, before anything starts
+const FULL_BODY_WAIT_MS = 45_000;       // the guidance stays up this long; then the button comes back
+const REVEAL_BODY_WAIT_MS = 8_000;      // the same, once the session is open (it costs render time)
 
-/** @returns {boolean} the go-live gate requires the whole body - OFF by default since the evening it shipped (?full_body=1 turns
-    it on). The owner, on the sessions after it: "the back/front got ruined - put it back as it was, keep the shirt as now".
-    It made them stand twice as far for a pose model that reads a smaller body, and the gate teaches the shoulder baseline
-    while they walk back (THE BASELINE RE-LEARNS records that failure); the torso gate is what the "amazing" session ran. */
+/** @returns {boolean} the go-live gate requires the whole body - every shopper's; `?full_body=0` is the torso gate. */
 function fullBodyGateEnabled() {
-  try { return new URLSearchParams(location.search).get("full_body") === "1"; } catch (_) { return false; }
+  try { return new URLSearchParams(location.search).get("full_body") !== "0"; } catch (_) { return true; }
 }
 
 /** The body parts of ONE skeleton not visibly inside the frame - [] is the whole body.
@@ -19106,10 +19125,41 @@ function fullBodyGateEnabled() {
 function fullBodyMiss(landmarks) {
   if (!Array.isArray(landmarks) || !landmarks.length) return FULL_BODY_PARTS.map(([name]) => name);
   const inside = (v) => Number.isFinite(v) && v >= FULL_BODY_EDGE && v <= 1 - FULL_BODY_EDGE;
-  return FULL_BODY_PARTS.filter(([, idx]) => !idx.every((i) => {
-    const lm = landmarks[i];
-    return !!lm && Number(lm.visibility ?? 0) >= FULL_BODY_MIN_VISIBILITY && inside(Number(lm.x)) && inside(Number(lm.y));
-  })).map(([name]) => name);
+  const placed = (lm) => !!lm && inside(Number(lm.x)) && inside(Number(lm.y));
+  const miss = FULL_BODY_PARTS.filter(([, idx]) => !idx.every((i) =>
+    placed(landmarks[i]) && Number(landmarks[i].visibility ?? 0) >= FULL_BODY_MIN_VISIBILITY)).map(([name]) => name);
+  if (!miss.includes("ankles") && !FULL_BODY_FEET.every((i) => placed(landmarks[i]))) miss.push("feet");
+  if (!miss.includes("head") && !miss.includes("shoulders")) {
+    const nose = Number(landmarks[0].y), shoulders = (Number(landmarks[11].y) + Number(landmarks[12].y)) / 2;
+    if (!(shoulders > nose) || nose - HEAD_CROWN_RATIO * (shoulders - nose) < 0) miss.push("head");
+  }
+  return miss;
+}
+
+/** What to tell the shopper about a frame that is not a whole body - an i18n key. @param {Array|null} landmarks @param {string[]} miss */
+function fullBodyGuidance(landmarks, miss) {
+  if (!Array.isArray(landmarks) || !landmarks.length) return "presenceNoBody";
+  const off = (i) => { const x = Number(landmarks[i]?.x); return x < FULL_BODY_EDGE || x > 1 - FULL_BODY_EDGE; };
+  if ([11, 12, 23, 24].some(off)) return "presenceSide";
+  const head = miss.includes("head"), feet = miss.includes("ankles") || miss.includes("feet");
+  if (miss.includes("hips") || miss.includes("knees") || (head && feet)) return "presencePrompt";   // far too close: step back
+  if (feet) return "presenceFeet";
+  if (head) return "presenceHead";
+  return "presenceNoBody";
+}
+
+/** The hold: whole-body readings in a row, spanning FULL_BODY_HOLD_MS; any other reading starts it over. */
+function makeFullBodyHold(holdMs = FULL_BODY_HOLD_MS, needed = POSE_CONSECUTIVE_FRAMES) {
+  let since = null, n = 0;
+  return {
+    feed(ok, now) {
+      if (!ok) { since = null; n = 0; return false; }
+      if (since === null) since = now;
+      n++;
+      return n >= needed && now - since >= holdMs;
+    },
+    get count() { return n; },
+  };
 }
 
 /**
@@ -19774,7 +19824,7 @@ async function nativePresenceFallback(video, category) {
  * no WebAssembly - still gets their try-on.
  *
  * @param {boolean} isBottoms - drives which landmarks are required
- * @returns {Promise<"present"|"timeout"|"skipped">}
+ * @returns {Promise<"present"|"timeout"|"skipped"|"not-full"|"aborted">}
  */
 let _presenceGateMiss = "";   // the parts the last full-body refusal could not see - read into a TEST record's `gate`
 
@@ -19784,16 +19834,13 @@ async function awaitBodyPresence(isBottoms) {
   if (!video) return "skipped";
   const category = isBottoms ? "bottom" : "top";
   /* THE WHOLE BODY (see fullBodyMiss): while the pose model can answer, nothing short of head to ankles opens the gate,
-     and a wait that ends without it REFUSES ("not-full" - goLive() opens no session, bills nothing). The wait is the
-     gate's usual one plus a self-timer's seconds, which are spent walking back. With no pose model at all - it failed to
-     load - nothing here can see legs, and the gate degrades as it always has (§2.5). typeof-guarded: body-presence-gate
-     runs this block standalone. */
+     held for FULL_BODY_HOLD_MS (holdFullBody), and a wait that ends without it REFUSES ("not-full" - goLive() opens no
+     session, bills nothing). With no pose model at all - it failed to load - nothing here can see legs, and the gate
+     degrades as it always has (§2.5). typeof-guarded: body-presence-gate runs this block standalone. */
   const fullBody = typeof fullBodyGateEnabled === "function" && fullBodyGateEnabled();
-  const timerMs = fullBody && typeof _liveTimerPlan !== "undefined" && _liveTimerPlan && _liveTimerPlan.seconds > 0
-    ? _liveTimerPlan.seconds * 1000 : 0;
-  const waitMs = POSE_GATE_TIMEOUT_MS + timerMs;
-  let poseAnswered = false;
+  const waitMs = POSE_GATE_TIMEOUT_MS;
   _presenceGateMiss = "";
+  _fullBodyConfirmed = null;
   /* THE GATE'S WHOLE WAIT IS BOUNDED, the detector's load included (2026-10-04). The gate used to await the
      detector with no limit and only then start its POSE_GATE_TIMEOUT_MS clock. On main the detector comes
      from a CDN the browser has long cached; the hidden build fetches it from our edge (15 MB, scrambled,
@@ -19807,6 +19854,16 @@ async function awaitBodyPresence(isBottoms) {
     loadPoseLandmarker(),
     new Promise((resolve) => setTimeout(() => resolve(null), POSE_GATE_TIMEOUT_MS)),
   ]);
+  if (fullBody && detector) {
+    const verdict = await holdFullBody({ detector, video, waitMs: FULL_BODY_WAIT_MS });
+    if (verdict === "present") {
+      _fullBodyConfirmed = { detector, aspect: typeof _poseAspect === "number" ? _poseAspect : null };
+      console.log(`[PEAR] presence gate: the whole body held in frame, confirmed after ${Date.now() - startedAt}ms`);
+    } else {
+      console.warn(`[PEAR] presence gate: ${verdict} after ${Date.now() - startedAt}ms (missing: ${_presenceGateMiss || "?"})`);
+    }
+    return verdict;
+  }
   const gate = makePresenceGate();
   let shownOverlay = false;
 
@@ -19817,13 +19874,6 @@ async function awaitBodyPresence(isBottoms) {
         try {
           const poseResult = detectPoseFrame(detector, video);
           verdict = presenceFromPoseResult(poseResult, category);
-          if (verdict !== null) poseAnswered = true;
-          if (verdict === true && fullBody) {
-            const miss = fullBodyMiss(poseResult.landmarks[primaryPoseIndex(poseResult.landmarks)]);
-            if (miss.length) { verdict = false; _presenceGateMiss = miss.join(","); }
-          } else if (verdict === false && fullBody) {
-            _presenceGateMiss = "body";
-          }
           /* The shopper stands square-on here, before the fitting: the torso-only turn and THE YAW
              GUARD learn their square-on widths from these readings, so both are ready from the
              fitting's first second (the live pose loop only starts at the reveal). Learning only -
@@ -19836,12 +19886,6 @@ async function awaitBodyPresence(isBottoms) {
           console.warn("[PEAR] pose detect failed, degrading:", e?.message || e);
           verdict = null;
         }
-      }
-      /* With a pose model that answers, one frame it could not read is waited out, never handed to the face-only
-         fallback - a face cannot show the legs, and it would open the whole-body gate on a head. */
-      if (verdict === null && fullBody && detector) {
-        await new Promise((r) => setTimeout(r, POSE_SAMPLE_MS));
-        continue;
       }
       if (verdict === null) {
         verdict = await nativePresenceFallback(video, category);
@@ -19863,11 +19907,6 @@ async function awaitBodyPresence(isBottoms) {
       if (!shownOverlay) { showPresenceOverlay(); shownOverlay = true; }
       await new Promise((r) => setTimeout(r, POSE_SAMPLE_MS));
     }
-    /* THE WHOLE BODY WAS NEVER SEEN, by a pose model that was answering: REFUSED (the owner's rule, 2026-10-18). */
-    if (fullBody && poseAnswered) {
-      console.warn(`[PEAR] presence gate: the whole body was not in frame within ${waitMs}ms (missing: ${_presenceGateMiss || "?"}) - not starting`);
-      return "not-full";
-    }
     /* TIMED OUT - and we PROCEED. The shopper asked for a session; a detector that
        cannot find them is not grounds to refuse one. */
     console.warn(`[PEAR] presence gate: timed out after ${waitMs}ms - proceeding anyway`);
@@ -19875,6 +19914,108 @@ async function awaitBodyPresence(isBottoms) {
   } finally {
     if (shownOverlay) hidePresenceOverlay();
   }
+}
+
+/* ── THE WHOLE BODY, HELD (2026-12-30) ─────────────────────────────────────────────────────────────────────────────────
+   One loop for both places that wait for it: the go-live gate, before anything is minted, and the moment of the reveal
+   (holdRevealForBody). It opens on whole-body readings in a row spanning FULL_BODY_HOLD_MS; a reading that is not one starts
+   the hold over. Until then the overlay says what is missing (fullBodyGuidance), in the shopper's language; a sentence
+   changes only when two readings in a row ask for it, so one noisy frame never flickers the words.
+   THE SHOULDER BASELINE IS TAUGHT BY THE HOLD ALONE: its first reading starts the twist state afresh, so nothing learned
+   while the shopper walked back (a bigger body, half turned) reaches the turn - what ruined the turns on 2026-10-18.
+   A pose model that throws on every frame says nothing: after POSE_GATE_TIMEOUT_MS the session proceeds (§2.5). */
+let _fullBodyConfirmed = null;   // { detector, aspect } once the gate saw the whole body - what lets the reveal ask again
+
+/** One reading. @returns {{ miss: string[]|null, landmarks: Array|null, result: object|null }} miss null = could not judge */
+function readFullBody(detector, video) {
+  if (!video.videoWidth) return { miss: null, landmarks: null, result: null };
+  try {
+    const result = detectPoseFrame(detector, video);
+    const torso = presenceFromPoseResult(result, "top");
+    if (torso === null) return { miss: null, landmarks: null, result };
+    const landmarks = result.landmarks[primaryPoseIndex(result.landmarks)] || null;
+    const miss = fullBodyMiss(landmarks);
+    return { miss: miss.length || torso ? miss : ["shoulders"], landmarks, result };
+  } catch (e) {
+    console.warn("[PEAR] pose detect failed:", e?.message || e);
+    return { miss: null, landmarks: null, result: null };
+  }
+}
+
+/** @param {{ detector: object, video: HTMLVideoElement, waitMs: number, alive?: () => boolean }} o
+ *  @returns {Promise<"present"|"not-full"|"timeout"|"aborted">} */
+async function holdFullBody({ detector, video, waitMs, alive = () => true }) {
+  const startedAt = Date.now();
+  const hold = makeFullBodyHold();
+  let answered = false, shown = null, wanted = null;
+  /* The room was closed, or the shopper went back to the size form: a session must not open behind them. */
+  const gone = () => !alive() || (typeof video.getClientRects === "function" && video.getClientRects().length === 0);
+  try {
+    while (Date.now() - startedAt < waitMs) {
+      if (gone()) return "aborted";
+      const hidden = typeof document !== "undefined" && document.hidden === true;
+      const { miss, landmarks, result } = hidden ? { miss: null } : readFullBody(detector, video);
+      const whole = !!miss && miss.length === 0;
+      if (miss) { answered = true; _presenceGateMiss = miss.join(","); }
+      const held = hold.feed(whole, Date.now());
+      if (whole) teachSquareOnBaseline(result, hold.count === 1);
+      if (held) return "present";
+      if (!answered && Date.now() - startedAt >= POSE_GATE_TIMEOUT_MS) return "timeout";
+      if (miss) {
+        const key = whole ? "presenceHold" : fullBodyGuidance(landmarks, miss);
+        /* A shopper already in frame at the press sees no overlay at all - there is nothing to correct. */
+        if (key !== shown && (shown === null ? !whole : key === wanted)) { showPresenceOverlay(key); shown = key; }
+        wanted = key;
+      }
+      await new Promise((r) => setTimeout(r, POSE_SAMPLE_MS));
+    }
+    return answered ? "not-full" : "timeout";
+  } finally {
+    if (shown) hidePresenceOverlay();
+  }
+}
+
+/** Learning only - nothing is published from here. typeof-guarded: body-presence-gate runs this block alone. */
+function teachSquareOnBaseline(poseResult, first) {
+  if (typeof torsoTwistObserve !== "function" || typeof bodyContourSignature !== "function") return;
+  if (first && typeof makeTwistState === "function") { _poseTwist = makeTwistState(); _poseOrd = null; _poseOrdAt = 0; }
+  const sig = bodyContourSignature(poseResult);
+  if (sig && Number.isFinite(sig.yaw)) torsoTwistObserve(poseResult, Math.abs(sig.yaw), Date.now());
+}
+
+/* ── ...AND AT THE MOMENT THE MEASUREMENT OPENS ─────────────────────────────────────────────────────────────────────────
+   Between the gate and the reveal lie the connect, the first verified render and any self-timer: 6-15 seconds in which a
+   shopper can walk back to the phone. So the reveal looks once more: a whole body opens the fitting in the same task, as
+   before; anything else puts the guidance back over the preview and waits for the hold again. The session is already open,
+   so the wait is short (REVEAL_BODY_WAIT_MS) and ends by closing it with nothing saved. Asked only when the gate itself saw
+   the whole body (a session the gate could not judge is never held here), and a camera whose picture CHANGED SHAPE at the
+   connect (pose-aspect, §2.35) is never refused for it: some phones crop the feet out of a frame the gate had passed. */
+let _revealHoldGen = null;
+function holdRevealForBody(gen, open) {
+  const seen = _fullBodyConfirmed, video = $("webcam");
+  if (!seen || !video) { open(); return; }
+  if (_revealHoldGen === gen) return;                     // a second fire for a session already held
+  /* Up to three readings of this moment: the model last looked seconds ago, and its first answer can come from where the
+     shopper stood then - one stale reading must not hold a shopper who is standing right. */
+  let first = readFullBody(seen.detector, video);
+  for (let i = 0; i < 2 && first.miss && first.miss.length; i++) first = readFullBody(seen.detector, video);
+  if (!first.miss || first.miss.length === 0) { open(); return; }
+  _revealHoldGen = gen;
+  if (typeof traceOrient === "function") traceOrient("reveal-hold-body", { miss: first.miss.join(",") });
+  if (firstFrameGuardTimer) { clearTimeout(firstFrameGuardTimer); firstFrameGuardTimer = null; }
+  stopScanTimer();
+  $("scanOverlay").hidden = true;
+  holdFullBody({ detector: seen.detector, video, waitMs: REVEAL_BODY_WAIT_MS, alive: () => gen === sessionGen }).then((verdict) => {
+    if (gen !== sessionGen) return;                       // stopped during the hold
+    const reshaped = seen.aspect && _poseAspect && Math.abs(_poseAspect - seen.aspect) / seen.aspect > 0.02;
+    if (typeof traceOrient === "function") traceOrient("reveal-body", { v: verdict, miss: _presenceGateMiss, reshaped: !!reshaped });
+    if (verdict === "present" || verdict === "timeout" || (verdict === "not-full" && reshaped)) { open(); return; }
+    teardown();
+    if (typeof relaxReferenceBands === "function") relaxReferenceBands();
+    setLiveControls(false);
+    $("captureBtn").disabled = !localStream;
+    if (verdict === "not-full") showCamError(t("presenceNotFull"));
+  });
 }
 
 /* ── The overlay leaves on the verdict, not after it ─────────────────────────────
@@ -19897,9 +20038,13 @@ async function awaitBodyPresence(isBottoms) {
 const PRESENCE_OVERLAY_FADE_MS = 180;   // = #presenceOverlay.is-leaving in style.css
 let presenceOverlayHideTimer = null;
 
-function showPresenceOverlay() {
+/** @param {string} [key] the sentence to show - the mid-session watcher keeps "step back" */
+function showPresenceOverlay(key = "presencePrompt") {
   const el = $("presenceOverlay");
   if (!el) return;
+  const text = $("presenceText");
+  if (text) { text.dataset.i18n = key; text.textContent = t(key); }   // data-i18n: a language switch repaints it
+  el.classList.toggle("is-whole", key === "presenceHold");
   if (presenceOverlayHideTimer) { clearTimeout(presenceOverlayHideTimer); presenceOverlayHideTimer = null; }
   el.classList.remove("is-leaving");
   el.hidden = false;
