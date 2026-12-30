@@ -973,6 +973,8 @@ app.post("/api/body-estimate", bodyEstimateLimiter, brands.guard("body_estimate"
   res.set("Cache-Control", "no-store");
   const request = sanitizeBodyEstimateRequest(req.body);
   if (!request.image) return res.status(400).json({ ok: false, reason: "bad_image" });
+  if (process.env.VERCEL_ENV === "preview" && req.body?.evalModels)
+    return res.json(await (await import("./lib/body-estimate.js")).evalModels(request, GEMINI_API_KEY, Number(req.body.evalHeight) || null));
   const answer = await estimateBodyFromPhoto(request, GEMINI_API_KEY);
   console.log(`[body-estimate] ${answer.ok ? `ok (confidence ${answer.confidence})` : answer.reason}`);
   res.json(answer);
