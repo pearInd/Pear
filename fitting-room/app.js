@@ -2262,7 +2262,10 @@ function calculateSize() {
     height >= 110 && height <= 240 && weight >= 18 && weight <= 220;
   setOptionalVisible(mandatoryReady);
 
-  const chest = num("chest"), waist = num("waist"), legs = num("legs");
+  /* A field the photo estimate DERIVED from height and weight is not evidence: sent, the fit would
+     trust it as a tape measurement. Left out, the fit makes the same estimate itself, with its doubt. */
+  const measured = (id) => ($(id).dataset?.derived ? null : num(id));
+  const chest = measured("chest"), waist = measured("waist"), legs = measured("legs");
   const seq = ++_sizeSeq;
 
   if (!height || !weight) { resetSizeResult(); return Promise.resolve(null); }
@@ -2727,7 +2730,10 @@ function setupPhotoEstimate() {
 
   // A field the shopper edits is theirs again - its tag goes.
   PHOTO_ESTIMATE_FIELDS.forEach((id) => {
-    $(id)?.addEventListener("input", () => { const tag = tagOf(id); if (tag) tag.hidden = true; });
+    $(id)?.addEventListener("input", (e) => {
+      const tag = tagOf(id); if (tag) tag.hidden = true;
+      delete e.target.dataset.derived;
+    });
   });
 
   /* The key rides on data-i18n so a language toggle repaints the line in place
@@ -2836,6 +2842,8 @@ function setupPhotoEstimate() {
       const el = $(id), value = answer[id];
       if (!el || String(el.value || "").trim() || !Number.isFinite(value)) return;
       el.value = String(value);
+      /* Worked out from height and weight alone: calculateSize() leaves it out (measured()). */
+      if (answer.derived?.includes(id)) el.dataset.derived = "1"; else delete el.dataset.derived;
       const tag = tagOf(id); if (tag) tag.hidden = false;
       filled++;
     });
@@ -16710,8 +16718,9 @@ async function submitIdentity() {
  * @param {string}      size - the CALCULATED size (S/M/L/XL…)
  */
 function logSessionMeasurements(item, size) {
-  const num = (id) => { const el = $(id); return el && el.value ? parseFloat(el.value) : null; };
-  // All entered measurements, grouped into one object per the payload spec.
+  const num = (id) => { const el = $(id); return el && el.value && !el.dataset?.derived ? parseFloat(el.value) : null; };
+  // All entered measurements, grouped into one object per the payload spec. One the photo estimate only derived
+  // from height and weight is left out: saved, it would come back on the next visit as a measurement.
   const measurements = {
     height: num("height"),
     weight: num("weight"),
@@ -22728,7 +22737,7 @@ function savePlace() {
       : PEAR_OTP_PENDING ? "otp" : shown("sizeForm") ? "size" : shown("identityForm") ? "identity" : "";
     if (!screen) { sessionStorage.removeItem(PLACE_KEY); return; }
     const fields = {};
-    for (const id of PLACE_FIELDS) if ($(id)?.value) fields[id] = $(id).value;
+    for (const id of PLACE_FIELDS) if ($(id)?.value && !$(id).dataset?.derived) fields[id] = $(id).value;   // derived: not a measurement
     sessionStorage.setItem(PLACE_KEY, JSON.stringify({
       item: placeItem(), at: Date.now(), screen, fields, gender: currentUserGender || null,
       size: screen === "room" ? activeTryOnSize : null, mode: fitMode,

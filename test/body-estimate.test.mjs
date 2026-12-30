@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import {
-  sanitizeBodyEstimateRequest, normalizeBodyEstimate, estimateBodyFromPhoto, combineReadings, MIN_CONFIDENCE,
+  sanitizeBodyEstimateRequest, normalizeBodyEstimate, ESTIMATE_BOUNDS, estimateBodyFromPhoto, combineReadings, MIN_CONFIDENCE,
 } from "../lib/body-estimate.js";
 
 let fails = 0;
@@ -57,13 +57,23 @@ console.log("\n── §2 the answer ──");
   const full = { ...good, full_body_visible: true, chest_cm: 98.4, waist_cm: 84, leg_length_cm: 103 };
   const o = normalizeBodyEstimate(full);
   check("§2.9 the optional three come back rounded", o.chest === 98 && o.waist === 84 && o.legs === 103, o);
-  const none = normalizeBodyEstimate({ ...good, chest_cm: 0, waist_cm: 300 });
-  check("§2.10 an unseen / implausible optional is null, the answer still ok",
-    none.ok && none.chest === null && none.waist === null && none.legs === null, none);
-  check("§2.11 leg length needs the whole body in frame",
-    normalizeBodyEstimate({ ...full, full_body_visible: false }, { height: 178 }).legs === null);
-  check("§2.12 a leg length out of proportion to the height is dropped",
-    normalizeBodyEstimate({ ...full, leg_length_cm: 60 }).legs === null);
+  const none = normalizeBodyEstimate({ ...good, chest_cm: 0, waist_cm: 300 }, { gender: "men" });
+  check("§2.10 an unseen / implausible optional is derived from height and weight, and says so",
+    none.ok && none.derived.join() === "chest,waist,legs"
+    && Math.abs(none.chest - 155 * Math.sqrt(none.weight / none.height)) <= 1
+    && Math.abs(none.waist - 134 * Math.sqrt(none.weight / none.height)) <= 1 && none.legs === Math.round(0.575 * none.height), none);
+  check("§2.10b a plausible reading is kept, and is not derived", o.derived.length === 0, o);
+  check("§2.11 leg length needs the whole body in frame, else it is derived",
+    (() => { const n = normalizeBodyEstimate({ ...full, leg_length_cm: 90, full_body_visible: false }, { height: 178 }); return n.legs === 102 && n.derived.join() === "legs"; })());
+  check("§2.12 a leg length out of proportion to the height is derived instead",
+    (() => { const n = normalizeBodyEstimate({ ...full, leg_length_cm: 70 }); return n.legs === Math.round(0.575 * n.height) && n.derived.includes("legs"); })());
+  check("§2.12b a chest the weight cannot carry is derived instead",
+    normalizeBodyEstimate({ ...full, chest_cm: 140 }).derived.join() === "chest");
+  check("§2.12c every body gets all three, inside the form's bounds", [[120, 30], [150, 45], [178, 74], [200, 85], [220, 200]].every(([h, w]) =>
+    ["men", "women", null].every((gender) => {
+      const n = normalizeBodyEstimate({ person_visible: true, height_cm: h, weight_kg: w, confidence: 0.8 }, { gender });
+      return n.ok && ["chest", "waist", "legs"].every((k) => n[k] >= ESTIMATE_BOUNDS[k][0] && n[k] <= ESTIMATE_BOUNDS[k][1]);
+    })));
   const kept = normalizeBodyEstimate(full, { chest: 110, legs: 95 });
   check("§2.13 known optional values come back unchanged", kept.chest === 110 && kept.legs === 95, kept);
   check("§2.14 no typed height and a body cropped above the knees: need_height, not a guess",
@@ -149,6 +159,8 @@ console.log("\n── §4 the room ──");
   check("§4.1 setupPhotoEstimate() exists and is wired", start > 0 && /\n  setupPhotoEstimate\(\);/.test(APP));
   check("§4.2 it fills only a field that is still empty", /String\(el\.value \|\| ""\)\.trim\(\)/.test(block));
   check("§4.3 the size comes from calculateSize(), not from the estimate", /calculateSize\(\)/.test(block) && !/sizeResult/.test(block));
+  check("§4.3b a derived field is filled but never sent to the fit as a measurement",
+    /el\.dataset\.derived = "1"/.test(APP) && /dataset\?\.derived \? null : num\(id\)/.test(APP));
   check("§4.4 the file input is not wired as a measurement",
     APP.includes(`querySelectorAll('#sizeForm input:not([type="checkbox"]):not([type="file"])')`));
   const shipped = (I18N.match(/photoEstimate\w*:[^\n]*|estimateTag:[^\n]*/g) || []).join("\n") + block + HTML.slice(HTML.indexOf('id="photoEstimate"'), HTML.indexOf('id="photoEstimate"') + 1200);
