@@ -19116,7 +19116,14 @@ function presenceFromPoseResult(result, category) {
    body clear and square to the lens: shoulders 0.60-0.71, elbows 0.00 or more outside; behind the wall: 0.57 and falling, elbow
    -0.04 to -0.23. An elbow the model itself doubts (clear 0.84+, covered 0.42-0.78) counts too. A shopper standing sideways
    fails the same way, and is told the same thing: a clear spot, facing the camera. It is not an occlusion detector: a chair
-   in front of one leg, or anything covering only the middle of the body, can still pass. */
+   in front of one leg, or anything covering only the middle of the body, can still pass.
+   ...AND THE HANDS, STANDING STILL, IN THE MIDDLE (2026-12-31, the owner again: "in one of the pictures the hand is cut").
+   The clips had opened on a person still walking, a hand already at the wall. The points of a hand cannot settle it: covering
+   half of one moves nothing the model reports (measured by sliding a wall over four frames; only from about 0.15 of a torso does
+   the wrist fall in toward the hip or its visibility drop). So three plain conditions around it: both hands seen, the arms a little
+   away from the body (elbows 0.06+ outside; at the wall -0.03 to 0.05, the owner standing square 0.09-0.13); the body in the middle of the picture, away from whatever stands at its sides, with room for the hand past the model's
+   last point on it; and a hold that is one spot (sameSpot), so nobody is measured mid-step. Looking for the wall's own edge in the
+   pixels was tried and dropped: picture frames and doors behind the owner read the same as a wall in front of someone. */
 const FULL_BODY_PARTS = Object.freeze([
   ["head", [0]], ["shoulders", [11, 12]], ["hips", [23, 24]], ["knees", [25, 26]], ["ankles", [27, 28]],
 ]);
@@ -19127,6 +19134,13 @@ const FULL_BODY_LEG_VISIBILITY = 0.65;  // knees and ankles (clear: 0.65+ within
 const CLEAR_SHOULDERS_MIN = 0.57;       // the shoulder line, facing the lens, in torso heights
 const CLEAR_ELBOW_INSIDE_MAX = 0.03;    // how far an elbow may sit inside its own shoulder, in torso heights
 const CLEAR_ELBOW_VISIBILITY = 0.8;
+const CLEAR_HAND_OUTSIDE_MIN = 0.2;     // how far a wrist must hang outside its own hip, in torso heights
+const CLEAR_ARM_OUTSIDE_MIN = 0.06;     // ...and an elbow outside its shoulder: arms a little away from the body
+const CLEAR_HAND_VISIBILITY = 0.8;      // the wrists (clear: 0.84+; half covered: 0.5-0.8)
+const HAND_REACH = 0.12;                // the hand goes on past the model's last point on it, in torso heights
+const FULL_BODY_OFF_CENTER = 0.12;      // how far the body's middle may be from the picture's middle, as a share of its width
+const HOLD_STILL_MOVE = 0.15;           // a hold is one place: the body's middle may drift this far, in torso heights...
+const HOLD_STILL_SCALE = 0.08;          // ...and its size this much, before the hold starts over
 const FULL_BODY_EDGE = 0.02;            // the margin kept from every edge, as a share of the frame
 const HEAD_CROWN_RATIO = 0.65;
 const FULL_BODY_HOLD_MS = 800;          // the whole body, without a break, before anything starts
@@ -19153,9 +19167,35 @@ function fullBodyMiss(landmarks, aspect) {
     const nose = Number(landmarks[0].y), shoulders = (Number(landmarks[11].y) + Number(landmarks[12].y)) / 2;
     if (!(shoulders > nose) || nose - HEAD_CROWN_RATIO * (shoulders - nose) < 0) miss.push("head");
   }
-  if (!FULL_BODY_ARMS.every((i) => placed(landmarks[i]))) miss.push("arms");
-  if (!miss.includes("shoulders") && !miss.includes("hips") && !bodyIsClear(landmarks, aspect)) miss.push("hidden");
+  const spot = bodySpot(landmarks, aspect), reach = HAND_REACH * spot.torso / aspect;
+  if (!FULL_BODY_ARMS.every((i) => placed(landmarks[i]) && Number(landmarks[i].x) >= reach && Number(landmarks[i].x) <= 1 - reach)) miss.push("arms");
+  if (!miss.includes("shoulders") && !miss.includes("hips")) {
+    if (!bodyIsClear(landmarks, aspect)) miss.push("hidden");
+    else if (!handsAreClear(landmarks, aspect)) miss.push("hands");
+    if (Math.abs(spot.x / aspect - 0.5) > FULL_BODY_OFF_CENTER) miss.push("center");
+  }
   return miss;
+}
+
+/** Where the torso is and how big, all in picture heights. */
+function bodySpot(landmarks, aspect) {
+  const sum = (k, ...idx) => idx.reduce((n, i) => n + Number(landmarks[i]?.[k]), 0);
+  return { x: sum("x", 11, 12, 23, 24) / 4 * aspect, y: sum("y", 11, 12, 23, 24) / 4,
+    torso: Math.abs(sum("y", 23, 24) - sum("y", 11, 12)) / 2 };
+}
+
+/** Both hands seen, the arms hanging a little away from the body. */
+function handsAreClear(landmarks, aspect) {
+  const { torso } = bodySpot(landmarks, aspect);
+  const across = (a, b) => (Number(landmarks[a]?.x) - Number(landmarks[b]?.x)) * aspect / torso;
+  return across(15, 23) >= CLEAR_HAND_OUTSIDE_MIN && across(24, 16) >= CLEAR_HAND_OUTSIDE_MIN &&
+    across(13, 11) >= CLEAR_ARM_OUTSIDE_MIN && across(12, 14) >= CLEAR_ARM_OUTSIDE_MIN &&
+    [15, 16].every((i) => Number(landmarks[i].visibility ?? 0) >= CLEAR_HAND_VISIBILITY);
+}
+
+/** Is this the spot the hold started on? A shopper still walking has not been "held in frame". */
+function sameSpot(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= HOLD_STILL_MOVE * a.torso && Math.abs(b.torso / a.torso - 1) <= HOLD_STILL_SCALE;
 }
 
 /** Nothing covers the shopper's sides, and they face the lens - see "AND NOTHING IN FRONT OF IT" above. */
@@ -19179,6 +19219,8 @@ function fullBodyGuidance(landmarks, miss) {
   if (head) return "presenceHead";
   if (miss.includes("arms")) return "presenceSide";
   if (miss.includes("hidden")) return "presenceHidden";
+  if (miss.includes("center")) return "presenceCenter";
+  if (miss.includes("hands")) return "presenceHands";
   return "presenceNoBody";
 }
 
@@ -19978,19 +20020,24 @@ function readFullBody(detector, video) {
 
 /** @param {{ detector: object, video: HTMLVideoElement, waitMs: number, alive?: () => boolean }} o
  *  @returns {Promise<"present"|"not-full"|"timeout"|"aborted">} */
-async function holdFullBody({ detector, video, waitMs, alive = () => true }) {
+async function holdFullBody({ detector, video, waitMs, alive = () => true, read = readFullBody }) {
   const startedAt = Date.now();
   const hold = makeFullBodyHold();
-  let answered = false, shown = null, wanted = null;
+  let answered = false, shown = null, wanted = null, spot = null;
   /* The room was closed, or the shopper went back to the size form: a session must not open behind them. */
   const gone = () => !alive() || (typeof video.getClientRects === "function" && video.getClientRects().length === 0);
   try {
     while (Date.now() - startedAt < waitMs) {
       if (gone()) return "aborted";
       const hidden = typeof document !== "undefined" && document.hidden === true;
-      const { miss, landmarks, result } = hidden ? { miss: null } : readFullBody(detector, video);
+      const { miss, landmarks, result } = hidden ? { miss: null } : read(detector, video);
       const whole = !!miss && miss.length === 0;
       if (miss) { answered = true; _presenceGateMiss = miss.join(","); }
+      if (whole) {
+        const at = bodySpot(landmarks, video.videoWidth / video.videoHeight);
+        if (hold.count && !sameSpot(spot, at)) hold.feed(false, Date.now());   // moved: the hold starts over from here
+        if (!hold.count) spot = at;
+      }
       const held = hold.feed(whole, Date.now());
       if (whole) teachSquareOnBaseline(result, hold.count === 1);
       if (held) return "present";
@@ -20031,15 +20078,18 @@ function holdRevealForBody(gen, open) {
   if (_revealHoldGen === gen) return;                     // a second fire for a session already held
   /* Up to three readings of this moment: the model last looked seconds ago, and its first answer can come from where the
      shopper stood then - one stale reading must not hold a shopper who is standing right. */
-  let first = readFullBody(seen.detector, video);
-  for (let i = 0; i < 2 && first.miss && first.miss.length; i++) first = readFullBody(seen.detector, video);
+  /* The pose (in the middle, arms a little away) was asked for before the session; relaxing it since is not a reason to close
+     one. A body part out of the frame or covered still is. */
+  const read = (d, v) => { const r = readFullBody(d, v); return r.miss ? { ...r, miss: r.miss.filter((m) => m !== "center" && m !== "hands") } : r; };
+  let first = read(seen.detector, video);
+  for (let i = 0; i < 2 && first.miss && first.miss.length; i++) first = read(seen.detector, video);
   if (!first.miss || first.miss.length === 0) { open(); return; }
   _revealHoldGen = gen;
   if (typeof traceOrient === "function") traceOrient("reveal-hold-body", { miss: first.miss.join(",") });
   if (firstFrameGuardTimer) { clearTimeout(firstFrameGuardTimer); firstFrameGuardTimer = null; }
   stopScanTimer();
   $("scanOverlay").hidden = true;
-  holdFullBody({ detector: seen.detector, video, waitMs: REVEAL_BODY_WAIT_MS, alive: () => gen === sessionGen }).then((verdict) => {
+  holdFullBody({ detector: seen.detector, video, waitMs: REVEAL_BODY_WAIT_MS, read, alive: () => gen === sessionGen }).then((verdict) => {
     if (gen !== sessionGen) return;                       // stopped during the hold
     const reshaped = seen.aspect && _poseAspect && Math.abs(_poseAspect - seen.aspect) / seen.aspect > 0.02;
     if (typeof traceOrient === "function") traceOrient("reveal-body", { v: verdict, miss: _presenceGateMiss, reshaped: !!reshaped });

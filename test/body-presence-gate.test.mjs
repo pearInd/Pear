@@ -610,7 +610,7 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
     say(edit((p) => { p[11] = lm(1.02, 0.34); })) === "presenceSide" && say(cutAtThighs()) === "presencePrompt" &&
     ok.g.fullBodyGuidance(null, []) === "presenceNoBody");
   check("§9.9f every sentence exists in Hebrew and English",
-    ["presenceNoBody", "presenceFeet", "presenceHead", "presenceSide", "presenceHidden", "presenceHold", "presenceNotFull"].every((key) =>
+    ["presenceNoBody", "presenceFeet", "presenceHead", "presenceSide", "presenceHidden", "presenceCenter", "presenceHands", "presenceHold", "presenceNotFull"].every((key) =>
       new RegExp(key + ':\\s*\\{ he: "[^"]*[\u0590-\u05FF][^"]*", en: "[A-Z][^"]+" \\}').test(I18N)) && /id="presenceText"/.test(HTML));
 
   /* BEHIND A WALL (2026-12-31): each row is a real frame through the room's lite model - the shoulder line, how far each elbow
@@ -624,12 +624,37 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
   const clear = [[.71, .11, .14, .97, .94], [.60, .03, .10, .98, .91], [.61, .01, .10, .98, .90], [.65, .01, .14, .94, .86], [.64, .10, .13, .96, .97],
     [.62, .02, .08, .98, .93]];
   check("§9.17 a body partly behind a wall is not a whole body, though every joint is in frame and 'visible'",
-    covered.every((c) => fm(shaped(c)).join() === "hidden" && say(shaped(c)) === "presenceHidden"), covered.map((c) => fm(shaped(c)).join() || "PASSED").join(" "));
-  check("§9.17b ...and the same people in the clear pass", clear.every((c) => fm(shaped(c)).length === 0), clear.map((c) => fm(shaped(c)).join()).join(" "));
+    covered.every((c) => fm(shaped(c)).includes("hidden") && say(shaped(c)) === "presenceHidden"), covered.map((c) => fm(shaped(c)).join() || "PASSED").join(" "));
+  check("§9.17b ...and the same people in the clear are not called hidden", clear.every((c) => !fm(shaped(c)).includes("hidden")), clear.map((c) => fm(shaped(c)).join()).join(" "));
   const behind = await run({ frames: () => shaped(covered[2]) });
   check("§9.17c the gate never opens on it", behind.v === "not-full" && behind.miss === "hidden" && behind.shows.join() === "presenceHidden", JSON.stringify([behind.v, behind.miss, behind.shows]));
   check("§9.17d a hand cut by the side of the frame is not a whole body either",
     fm(edit((p) => { p[15] = lm(0.97, 0.4); p[19] = lm(1.01, 0.4); })).join() === "arms");
+  /* THE HANDS, THE MIDDLE, ONE SPOT (2026-12-31, "in one of the pictures the hand is cut"). Rows are real frames the rule above
+     opened on: shoulders, elbows outside, wrists outside the hips, the wrists' visibility. */
+  const armed = ([w, elL, elR, whL, whR, vL, vR]) => { const p = shaped([w, elL, elR, 0.93, 0.9]), k = 0.28 * 360 / 640;
+    p[15] = lm(p[23].x + whL * k, 0.6, vL); p[16] = lm(p[24].x - whR * k, 0.6, vR); return p; };
+  const atWall = [[.64, .01, .16, .32, .37, .86, .80], [.65, .01, .13, .28, .30, .87, .81], [.61, .02, .08, .20, .23, .94, .91],
+    [.60, .03, .10, .19, .24, .96, .90], [.61, .01, .10, .22, .23, .96, .90], [.61, -.03, .11, .20, .24, .95, .89]];
+  const free = [[.71, .10, .14, .30, .37, .93, .91], [.71, .10, .13, .29, .35, .93, .91],
+    [.65, .10, .13, .33, .34, .88, .94], [.64, .09, .13, .32, .32, .90, .94]];
+  check("§9.18 a hand already at the wall is not a whole body (the reported picture is the first row)",
+    atWall.every((c) => fm(armed(c)).join() === "hands" && say(armed(c)) === "presenceHands"), atWall.map((c) => fm(armed(c)).join() || "PASSED").join(" "));
+  check("§9.18b ...and both arms in the clear pass", free.every((c) => fm(armed(c)).length === 0), free.map((c) => fm(armed(c)).join()).join(" "));
+  check("§9.18c a wrist the model doubts is a hand not seen", fm(armed([.65, .10, .13, .33, .34, .9, .7])).join() === "hands");
+  const moved = (dx, z = 1) => standing().map((q) => ({ ...q, x: 0.5 + (q.x - 0.5) * z + dx, y: 0.6 + (q.y - 0.6) * z }));
+  check("§9.18d away from the middle is told to come back to it",
+    fm(moved(0.14)).join() === "center" && say(moved(0.14)) === "presenceCenter" && fm(moved(0.10)).length === 0);
+  check("§9.18e the hand needs room past the model's last point on it",
+    ok.g.fullBodyMiss(edit((p) => { p[19] = lm(0.95, 0.6); }), 9 / 16).includes("arms") &&   // a phone held upright: 6% a side
+    !ok.g.fullBodyMiss(edit((p) => { p[19] = lm(0.9, 0.6); }), 9 / 16).includes("arms"));
+  const w0 = Date.now(); const walking = await run({ frames: () => moved(0.1 * Math.sin((Date.now() - w0) / 150)) });
+  check("§9.19 the gate never opens on a shopper still moving, though every frame shows the whole body", walking.v === "not-full", walking.v);
+  const s0 = Date.now(); const closer = await run({ frames: () => (Date.now() - s0 < 500 ? moved(0) : moved(0, 0.85)) });
+  check("§9.19b ...a step back during the hold starts it over", closer.v === "present" && closer.ms >= 1300, JSON.stringify([closer.v, closer.ms]));
+  const s1 = Date.now(); const sway = await run({ frames: () => moved(0.008 * Math.sin((Date.now() - s1) / 60)) });
+  check("§9.19c ...and breathing or swaying does not", sway.v === "present" && sway.ms < 1200, JSON.stringify([sway.v, sway.ms]));
+
   check("§9.17e knees and ankles the model doubts (behind a box: 0.42-0.6) are not seen",
     fm(edit((p) => { p[27] = lm(0.58, 0.92, 0.56); p[28] = lm(0.42, 0.92, 0.54); })).join() === "ankles");
 
@@ -649,6 +674,10 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
   const back = await reveal(cutAtThighs);
   await new Promise((r) => setTimeout(r, 200)); const early = back.opened.length; back.set(standing);
   await new Promise((r) => setTimeout(r, 1100));
+  const drift = await reveal(() => moved(0.14));
+  const relaxed = await reveal(() => armed(atWall[0])), gone = await reveal(() => shaped(covered[2]));
+  check("§9.13b a drift off the middle or relaxed arms since the gate do not hold the reveal; a covered body does",
+    drift.sync === 1 && relaxed.sync === 1 && gone.sync === 0);
   check("§9.14 a shopper who walked up to the phone during the loading: held, guided, opened once after a new hold",
     back.sync === 0 && early === 0 && back.opened.length === 1 && back.opened[0] >= 900 && back.r.shows.includes("presencePrompt"),
     JSON.stringify(back.opened));

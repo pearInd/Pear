@@ -2682,6 +2682,13 @@ The owner: "it starts too early - it should start only when the whole body is in
   room and pose model: behind the wall it never opens (45s), in the clear it does; the owner's 11-25 recording still opens, one back and one
   front swap. **Limits:** a chair before one leg or something over the middle of the body can pass; a shopper with shoulders under 0.57 of
   their torso would be refused (three people measured, none did) - lower `CLEAR_SHOULDERS_MIN` on the first such report. `§9.17`.
+- **Both hands, in the middle, standing still (2026-12-31, the owner: "in one of the pictures the hand is cut").** The clips had opened on a
+  person mid-step with a hand at the wall. Half a covered hand moves nothing the model reports (a wall slid over four frames: it shows only from ~0.15
+  of a torso), so `handsAreClear()` asks for arms a little away from the body (elbow 0.06+ outside its shoulder, wrist 0.2+ outside its hip, wrists
+  at 0.8+), the body within 12% of the picture's middle, room for the hand past the model's last point (`HAND_REACH`), and a hold on ONE spot
+  (`sameSpot()`: 0.15 of a torso, 8% of its size). The reveal's second look does not ask for the middle or the arms again. Finding the wall's edge in the
+  pixels was tried and dropped: frames and doors behind the owner read the same. **Cost:** arms tight to the sides or hands in pockets are
+  asked to move away and nothing starts until they do. `§9.18`, `§9.19`.
 - `body-presence-gate` §9, `live-timer`, `torso-twist` §4.3c. A clip cut at the feet (the rig's u20/u21/u22/vneck/yellow) needs `full_body=0`.
 
 ---

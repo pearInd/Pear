@@ -200,6 +200,8 @@ const I18N = {
   presenceFeet:              { he: "לא רואים את כפות הרגליים. התרחקו עוד קצת, או הטו את המצלמה למטה.", en: "We can't see your feet. Step back a little, or tilt the camera down." },
   presenceHead:              { he: "הראש חתוך. התרחקו עוד קצת, או הטו את המצלמה למעלה.", en: "Your head is cut off. Step back a little, or tilt the camera up." },
   presenceSide:              { he: "זוזו למרכז התמונה", en: "Move to the middle of the frame" },
+  presenceCenter:            { he: "עמדו במרכז התמונה", en: "Stand in the middle of the picture" },
+  presenceHands:             { he: "הרחיקו מעט את הידיים מהגוף, כך ששתיהן ייראו", en: "Hold your arms slightly away from your body, both hands in view" },
   presenceHidden:            { he: "חלק מהגוף מוסתר. עמדו במקום פנוי, עם הפנים למצלמה.", en: "Part of your body is hidden. Stand in a clear spot, facing the camera." },
   presenceHold:              { he: "מצוין, הישארו במקום", en: "Great, stay right there" },
   presenceNotFull:           { he: "לא רואים את כל הגוף בפריים. התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים, ונסו שוב.", en: "Your whole body isn't in the frame. Step back until you're visible from head to feet, then try again." },
