@@ -102,7 +102,9 @@ check("§3.5 ...and never where they part: the 200 cm man who looks 184", settle
 { /* Points the model gave on real photos, 2026-12-31: people of 190 and 185 cm beside doors taller than a home's, look 185. */
   const at = (crown_y, sole_y, bottom_y, top_y) => measureHeight({ person_visible: true, full_body: true, upright: true, crown_y, sole_y, references: [{ kind: "door", bottom_y, top_y }] });
   check("§3.7 a grand door does not make a tall man short: asked, not guessed", [at(185, 955, 955, 15), at(215, 972, 972, 38), at(131, 883, 750, 55)].every((m) => settleHeight(m, 185) === null));
-  check("§3.8 an object cut off by the edge of the photo is no ruler", at(168, 963, 832, 0) === null && at(200, 900, 1000, 40) === null); }
+  check("§3.8 an object cut off by the edge of the photo is no ruler", at(168, 963, 832, 0) === null && at(200, 900, 1000, 40) === null);
+  const apart = measureHeight({ person_visible: true, full_body: true, upright: true, crown_y: 312, sole_y: 725, references: [{ kind: "coffee_table", bottom_y: 895, top_y: 715 }, { kind: "chair_back", bottom_y: 600, top_y: 482 }] });
+  check("§3.9 two objects that contradict each other vouch for nothing", apart === null || apart.rough === true, apart); }
 check("§3.3 nothing measured: no height", settleHeight(null, 178) === null);
 
 console.log("\n── §4 the call ──");
