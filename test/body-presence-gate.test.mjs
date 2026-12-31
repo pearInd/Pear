@@ -519,6 +519,7 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
     p[0] = lm(0.5, 0.2); p[11] = lm(0.62, 0.34); p[12] = lm(0.38, 0.34); p[23] = lm(0.58, 0.62); p[24] = lm(0.42, 0.62);
     p[25] = lm(0.58, 0.8); p[26] = lm(0.42, 0.8); p[27] = lm(0.58, 0.92); p[28] = lm(0.42, 0.92);
     p[29] = lm(0.58, 0.94, 0.55); p[30] = lm(0.42, 0.94, 0.55); p[31] = lm(0.6, 0.96); p[32] = lm(0.4, 0.96);
+    p[13] = lm(0.64, 0.48); p[14] = lm(0.36, 0.48); p[15] = lm(0.65, 0.6); p[16] = lm(0.35, 0.6); p[19] = lm(0.65, 0.64); p[20] = lm(0.35, 0.64);
     return p;
   };
   /* The reported framing: the frame ends at the thighs - knees and ankles are predicted BELOW the image (y > 1), as
@@ -588,7 +589,7 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
   check("§9.8d already in frame at the press: no guidance at all", ok.shows.length === 0, ok.shows.join());
   const left = await run({ frames: cutAtThighs, rects: 0 });
   check("§9.8e a room left while it waits opens nothing behind the shopper", left.v === "aborted", left.v);
-  const fm = ok.g.fullBodyMiss;
+  const fm = (p) => ok.g.fullBodyMiss(p, 640 / 360);
   check("§9.9 fullBodyMiss: in-frame AND visible - a joint inside the image at low visibility, or visible at the edge, is missing",
     fm(standing()).length === 0 &&
     fm((() => { const p = standing(); p[27] = lm(0.58, 0.92, 0.2); return p; })()).join() === "ankles" &&
@@ -609,8 +610,28 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
     say(edit((p) => { p[11] = lm(1.02, 0.34); })) === "presenceSide" && say(cutAtThighs()) === "presencePrompt" &&
     ok.g.fullBodyGuidance(null, []) === "presenceNoBody");
   check("§9.9f every sentence exists in Hebrew and English",
-    ["presenceNoBody", "presenceFeet", "presenceHead", "presenceSide", "presenceHold", "presenceNotFull"].every((key) =>
+    ["presenceNoBody", "presenceFeet", "presenceHead", "presenceSide", "presenceHidden", "presenceHold", "presenceNotFull"].every((key) =>
       new RegExp(key + ':\\s*\\{ he: "[^"]*[\u0590-\u05FF][^"]*", en: "[A-Z][^"]+" \\}').test(I18N)) && /id="presenceText"/.test(HTML));
+
+  /* BEHIND A WALL (2026-12-31): each row is a real frame through the room's lite model - the shoulder line, how far each elbow
+     sits outside its shoulder (torso heights), the elbows' visibility. Every joint is inside the frame and "visible". */
+  const shaped = ([w, elL, elR, vL, vR]) => edit((p) => {
+    const k = 0.28 * 360 / 640, L = 0.5 + w * k / 2, R = 0.5 - w * k / 2;
+    p[11] = lm(L, 0.34, 0.99); p[12] = lm(R, 0.34, 0.99); p[13] = lm(L + elL * k, 0.48, vL); p[14] = lm(R - elR * k, 0.48, vR);
+  });
+  const covered = [[.54, -.04, .09, .98, .92], [.26, -.23, .12, .98, .80], [.57, -.10, .11, .97, .88], [.50, -.09, .14, .91, .84],
+    [.51, -.08, .08, .87, .81], [.44, -.08, .07, .86, .78], [.58, .05, .01, .96, .62], [.61, .03, .07, .87, .71], [.55, -.05, .14, .85, .77]];
+  const clear = [[.71, .11, .14, .97, .94], [.60, .03, .10, .98, .91], [.61, .01, .10, .98, .90], [.65, .01, .14, .94, .86], [.64, .10, .13, .96, .97],
+    [.62, .02, .08, .98, .93]];
+  check("§9.17 a body partly behind a wall is not a whole body, though every joint is in frame and 'visible'",
+    covered.every((c) => fm(shaped(c)).join() === "hidden" && say(shaped(c)) === "presenceHidden"), covered.map((c) => fm(shaped(c)).join() || "PASSED").join(" "));
+  check("§9.17b ...and the same people in the clear pass", clear.every((c) => fm(shaped(c)).length === 0), clear.map((c) => fm(shaped(c)).join()).join(" "));
+  const behind = await run({ frames: () => shaped(covered[2]) });
+  check("§9.17c the gate never opens on it", behind.v === "not-full" && behind.miss === "hidden" && behind.shows.join() === "presenceHidden", JSON.stringify([behind.v, behind.miss, behind.shows]));
+  check("§9.17d a hand cut by the side of the frame is not a whole body either",
+    fm(edit((p) => { p[15] = lm(0.97, 0.4); p[19] = lm(1.01, 0.4); })).join() === "arms");
+  check("§9.17e knees and ankles the model doubts (behind a box: 0.42-0.6) are not seen",
+    fm(edit((p) => { p[27] = lm(0.58, 0.92, 0.56); p[28] = lm(0.42, 0.92, 0.54); })).join() === "ankles");
 
   /* The reveal asks once more. */
   const reveal = async (after) => {

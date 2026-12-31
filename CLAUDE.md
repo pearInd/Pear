@@ -2675,6 +2675,13 @@ The owner: "it starts too early - it should start only when the whole body is in
 - **Why §7.11 was turned off, and what is different:** the shoulder baseline was taught while the shopper walked back. Now only the hold
   teaches it, from a fresh state (`teachSquareOnBaseline()`). **The other half of that advice is open:** a turn at full-body distance has not
   been measured on the real engine - do it (§7.1) before this goes to main; ruined turns: `?full_body=0`, then revert the default.
+- **Nothing in front of the body either (2026-12-31, the owner, on a frame with a wall over a woman's side: "only when you really, really
+  see the whole body").** The model places a covered shoulder at the wall's edge at visibility 0.99, so `bodyIsClear()` reads the shape, in
+  torso heights: shoulders 0.57+ apart facing the lens (clear 0.60-0.71, covered 0.57 and falling), no elbow more than 0.03 inside its shoulder,
+  elbows at 0.8+; elbows, wrists and fingers inside the frame; knees and ankles at 0.65 (was 0.5). Three clips of two people stepping back, the real
+  room and pose model: behind the wall it never opens (45s), in the clear it does; the owner's 11-25 recording still opens, one back and one
+  front swap. **Limits:** a chair before one leg or something over the middle of the body can pass; a shopper with shoulders under 0.57 of
+  their torso would be refused (three people measured, none did) - lower `CLEAR_SHOULDERS_MIN` on the first such report. `§9.17`.
 - `body-presence-gate` §9, `live-timer`, `torso-twist` §4.3c. A clip cut at the feet (the rig's u20/u21/u22/vneck/yellow) needs `full_body=0`.
 
 ---

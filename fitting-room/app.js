@@ -6232,7 +6232,7 @@ function mockLandmark(x, y, z, visibility) {
 /**
  * A full 33-entry landmark array for a body rotated `deg` about its vertical axis.
  * Only the indices the room actually reads carry meaning (shoulders 11/12, hips 23/24,
- * knees 25/26); the rest are filled so array length and shape match the real result.
+ * knees 25/26, and the arms, nose and ankles for the go-live gate); the rest are filled so array length and shape match the real result.
  * @param {number} deg 0 = facing camera, 180 = facing away
  * @param {number} gapDeg unreadable half-band around edge-on
  * @returns {{landmarks: Array<Array>, worldLandmarks: Array<Array>}}
@@ -6271,6 +6271,11 @@ function mockPoseSkeleton(deg, gapDeg) {
   pts[0] = mockLandmark(cx, 0.2, 0, vis);                                // NOSE
   pts[27] = mockLandmark(cx + HIP * cos, 0.95,      -HIP * sin, vis);  // LEFT_ANKLE
   pts[28] = mockLandmark(cx - HIP * cos, 0.95,       HIP * sin, vis);  // RIGHT_ANKLE
+  /* ...and the arms hanging beside it - the gate refuses a body whose elbows are not outside its shoulders (2026-12-31). */
+  for (const [left, y] of [[13, 0.48], [15, 0.6], [19, 0.63]]) {
+    pts[left] = mockLandmark(cx + SH * 1.1 * cos, y, -SH * 1.1 * sin, vis);       // ELBOW, WRIST, INDEX
+    pts[left + 1] = mockLandmark(cx - SH * 1.1 * cos, y, SH * 1.1 * sin, vis);
+  }
 
   /* worldLandmarks are metric rather than normalised, but every reader treats them as
      "the same skeleton, parallel array" - so the same points, scaled, is the honest
@@ -19103,12 +19108,25 @@ function presenceFromPoseResult(result, category) {
    through the room's lite model on one full-length photo cropped step by step: with the toes at the frame's edge they read
    y 0.98-1.00 at visibility 0.97 (the ankles still 0.94), so only the POSITION tells; heels read 0.55-0.8 in plain sight, so
    heels and toes are asked for position alone. The model has no point for the top of the head: it sits about HEAD_CROWN_RATIO
-   of the nose-to-shoulder distance above the nose (0.65 on that photo - cropped at the crown it reads 0). */
+   of the nose-to-shoulder distance above the nose (0.65 on that photo - cropped at the crown it reads 0).
+   ...AND NOTHING IN FRONT OF IT (2026-12-31, the owner, on a frame where a wall covered a woman's side: "only when you really,
+   really see the whole body"). Everything above passed that frame: the model puts a covered shoulder at the wall's edge and
+   still calls it visible (0.99). What gives it away is the SHAPE it is squeezed into, in torso heights: the shoulders come
+   closer together, and the covered elbow falls inside its shoulder. Measured through the room's lite model on five clips, the
+   body clear and square to the lens: shoulders 0.60-0.71, elbows 0.00 or more outside; behind the wall: 0.57 and falling, elbow
+   -0.04 to -0.23. An elbow the model itself doubts (clear 0.84+, covered 0.42-0.78) counts too. A shopper standing sideways
+   fails the same way, and is told the same thing: a clear spot, facing the camera. It is not an occlusion detector: a chair
+   in front of one leg, or anything covering only the middle of the body, can still pass. */
 const FULL_BODY_PARTS = Object.freeze([
   ["head", [0]], ["shoulders", [11, 12]], ["hips", [23, 24]], ["knees", [25, 26]], ["ankles", [27, 28]],
 ]);
 const FULL_BODY_FEET = Object.freeze([29, 30, 31, 32]);   // heels and toes: inside the frame, whatever their visibility
+const FULL_BODY_ARMS = Object.freeze([13, 14, 15, 16, 19, 20]);   // elbows, wrists, fingers: inside the frame as well
 const FULL_BODY_MIN_VISIBILITY = 0.5;
+const FULL_BODY_LEG_VISIBILITY = 0.65;  // knees and ankles (clear: 0.65+ within a second; behind a box: 0.42-0.6)
+const CLEAR_SHOULDERS_MIN = 0.57;       // the shoulder line, facing the lens, in torso heights
+const CLEAR_ELBOW_INSIDE_MAX = 0.03;    // how far an elbow may sit inside its own shoulder, in torso heights
+const CLEAR_ELBOW_VISIBILITY = 0.8;
 const FULL_BODY_EDGE = 0.02;            // the margin kept from every edge, as a share of the frame
 const HEAD_CROWN_RATIO = 0.65;
 const FULL_BODY_HOLD_MS = 800;          // the whole body, without a break, before anything starts
@@ -19121,19 +19139,33 @@ function fullBodyGateEnabled() {
 }
 
 /** The body parts of ONE skeleton not visibly inside the frame - [] is the whole body.
-    @param {Array<{x?:number,y?:number,visibility?:number}>|null|undefined} landmarks  @returns {string[]} */
-function fullBodyMiss(landmarks) {
+    @param {Array<{x?:number,y?:number,visibility?:number}>|null|undefined} landmarks
+    @param {number} aspect the picture's width over its height (x and y are shares of different sides)  @returns {string[]} */
+function fullBodyMiss(landmarks, aspect) {
   if (!Array.isArray(landmarks) || !landmarks.length) return FULL_BODY_PARTS.map(([name]) => name);
   const inside = (v) => Number.isFinite(v) && v >= FULL_BODY_EDGE && v <= 1 - FULL_BODY_EDGE;
   const placed = (lm) => !!lm && inside(Number(lm.x)) && inside(Number(lm.y));
   const miss = FULL_BODY_PARTS.filter(([, idx]) => !idx.every((i) =>
-    placed(landmarks[i]) && Number(landmarks[i].visibility ?? 0) >= FULL_BODY_MIN_VISIBILITY)).map(([name]) => name);
+    placed(landmarks[i]) && Number(landmarks[i].visibility ?? 0) >= (i >= 25 ? FULL_BODY_LEG_VISIBILITY : FULL_BODY_MIN_VISIBILITY)))
+    .map(([name]) => name);
   if (!miss.includes("ankles") && !FULL_BODY_FEET.every((i) => placed(landmarks[i]))) miss.push("feet");
   if (!miss.includes("head") && !miss.includes("shoulders")) {
     const nose = Number(landmarks[0].y), shoulders = (Number(landmarks[11].y) + Number(landmarks[12].y)) / 2;
     if (!(shoulders > nose) || nose - HEAD_CROWN_RATIO * (shoulders - nose) < 0) miss.push("head");
   }
+  if (!FULL_BODY_ARMS.every((i) => placed(landmarks[i]))) miss.push("arms");
+  if (!miss.includes("shoulders") && !miss.includes("hips") && !bodyIsClear(landmarks, aspect)) miss.push("hidden");
   return miss;
+}
+
+/** Nothing covers the shopper's sides, and they face the lens - see "AND NOTHING IN FRONT OF IT" above. */
+function bodyIsClear(landmarks, aspect) {
+  const at = (i, k) => Number(landmarks[i]?.[k]);
+  const torso = Math.abs(at(23, "y") + at(24, "y") - at(11, "y") - at(12, "y")) / 2;
+  const across = (a, b) => (at(a, "x") - at(b, "x")) * aspect / torso;   // positive: the shopper's left of the two is on their left
+  return across(11, 12) >= CLEAR_SHOULDERS_MIN &&
+    across(13, 11) >= -CLEAR_ELBOW_INSIDE_MAX && across(12, 14) >= -CLEAR_ELBOW_INSIDE_MAX &&
+    [13, 14].every((i) => Number(landmarks[i].visibility ?? 0) >= CLEAR_ELBOW_VISIBILITY);
 }
 
 /** What to tell the shopper about a frame that is not a whole body - an i18n key. @param {Array|null} landmarks @param {string[]} miss */
@@ -19145,6 +19177,8 @@ function fullBodyGuidance(landmarks, miss) {
   if (miss.includes("hips") || miss.includes("knees") || (head && feet)) return "presencePrompt";   // far too close: step back
   if (feet) return "presenceFeet";
   if (head) return "presenceHead";
+  if (miss.includes("arms")) return "presenceSide";
+  if (miss.includes("hidden")) return "presenceHidden";
   return "presenceNoBody";
 }
 
@@ -19934,7 +19968,7 @@ function readFullBody(detector, video) {
     const torso = presenceFromPoseResult(result, "top");
     if (torso === null) return { miss: null, landmarks: null, result };
     const landmarks = result.landmarks[primaryPoseIndex(result.landmarks)] || null;
-    const miss = fullBodyMiss(landmarks);
+    const miss = fullBodyMiss(landmarks, video.videoWidth / video.videoHeight);
     return { miss: miss.length || torso ? miss : ["shoulders"], landmarks, result };
   } catch (e) {
     console.warn("[PEAR] pose detect failed:", e?.message || e);
