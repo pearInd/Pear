@@ -135,7 +135,8 @@ console.log("\n── §4 every other model call reads the same way ──");
   } finally { globalThis.fetch = realFetch; }
 
   /* the photo estimate */
-  const req = { image: { mimeType: "image/jpeg", base64: "AAAA" } };
+  /* With the height typed: with none, the height is measured from the background (photo-scale.test.mjs). */
+  const req = { image: { mimeType: "image/jpeg", base64: "AAAA" }, height: 178 };
   const EST = JSON.stringify({ person_visible: true, full_body_visible: true, height_cm: 178, weight_kg: 74, confidence: 0.8, scale_cue: "the door frame" });
   const e1 = await estimateBodyFromPhoto(req, "k", fakeFetch(halves(EST, 40)));
   check("§4.11 the estimate: a split reply gives its numbers", e1.ok === true && e1.height === 178 && e1.weight === 74, JSON.stringify(e1));

@@ -569,6 +569,7 @@ const SUITES = [
   ["pose-follow", "pose-follow.test.mjs"],
   ["full-look", "full-look.test.mjs"],
   ["body-estimate", "body-estimate.test.mjs"],
+  ["photo-scale", "photo-scale.test.mjs"],
   ["photo-tryon", "photo-tryon.test.mjs"],
   ["garment-facts", "garment-facts.test.mjs"],
   ["classify-reply", "classify-reply.test.mjs"],

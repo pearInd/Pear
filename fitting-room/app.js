@@ -2262,7 +2262,10 @@ function calculateSize() {
     height >= 110 && height <= 240 && weight >= 18 && weight <= 220;
   setOptionalVisible(mandatoryReady);
 
-  const chest = num("chest"), waist = num("waist"), legs = num("legs");
+  /* A field the photo estimate DERIVED from height and weight is not evidence: sent, the fit would
+     trust it as a tape measurement. Left out, the fit makes the same estimate itself, with its doubt. */
+  const measured = (id) => ($(id).dataset?.derived ? null : num(id));
+  const chest = measured("chest"), waist = measured("waist"), legs = measured("legs");
   const seq = ++_sizeSeq;
 
   if (!height || !weight) { resetSizeResult(); return Promise.resolve(null); }
@@ -2716,10 +2719,21 @@ function setupPhotoEstimate() {
   if (!btn || !menu) return;
   const tagOf = (id) => $(`${id}EstimateTag`);
   let busy = false;
+  /* The photo whose height could not be measured, in memory only: typing the height finishes
+     that same photo, with no second pick. Any new photo replaces it. */
+  let waitingPhoto = null;
+  $("height")?.addEventListener("change", () => {
+    const h = known("height");
+    if (!waitingPhoto || busy || h == null || h < 120 || h > 220) return;
+    estimate(waitingPhoto);
+  });
 
   // A field the shopper edits is theirs again - its tag goes.
   PHOTO_ESTIMATE_FIELDS.forEach((id) => {
-    $(id)?.addEventListener("input", () => { const tag = tagOf(id); if (tag) tag.hidden = true; });
+    $(id)?.addEventListener("input", (e) => {
+      const tag = tagOf(id); if (tag) tag.hidden = true;
+      delete e.target.dataset.derived;
+    });
   });
 
   /* The key rides on data-i18n so a language toggle repaints the line in place
@@ -2729,7 +2743,7 @@ function setupPhotoEstimate() {
     status.textContent = key ? t(key) : "";
     if (key) status.setAttribute("data-i18n", key); else status.removeAttribute("data-i18n");
     status.hidden = !key;
-    status.classList.toggle("is-error", key === "photoEstimateFailed" || key === "photoCamDenied");
+    status.classList.toggle("is-error", key === "photoEstimateFailed" || key === "photoEstimateNeedHeight" || key === "photoCamDenied");
   };
   const setLabel = (key) => {
     if (!label) return;
@@ -2751,7 +2765,8 @@ function setupPhotoEstimate() {
     if (busy) return;
     if (!menu.hidden) { setMenu(false); return; }
     if (!PHOTO_ESTIMATE_FIELDS.some(isEmpty)) { say("photoEstimateFull"); return; }
-    say(null);
+    /* A typed height is the scale a photo lacks - every other number comes out better with it. */
+    say(isEmpty("height") ? "photoEstimateHeightTip" : null);
     setMenu(true);
   });
   document.addEventListener("click", (e) => {
@@ -2779,6 +2794,7 @@ function setupPhotoEstimate() {
 
   async function estimate(source) {
     busy = true;
+    waitingPhoto = null;
     btn.classList.add("is-busy");
     btn.setAttribute("aria-busy", "true");
     setLabel("photoEstimateBusy");
@@ -2810,7 +2826,13 @@ function setupPhotoEstimate() {
     if (!answer || answer.ok !== true) {
       console.log(`[PEAR] photo estimate - nothing filled (${answer?.reason || "no answer"})`);
       setLabel("photoEstimateBtn");
-      say("photoEstimateFailed");
+      /* A photo the height cannot be measured from: ask for the height, and keep the photo for it. */
+      const needHeight = answer?.reason === "need_height";
+      say(needHeight ? "photoEstimateNeedHeight" : "photoEstimateFailed");
+      if (needHeight) {
+        waitingPhoto = source;
+        if (isEmpty("height")) $("height")?.focus();
+      }
       return;
     }
 
@@ -2820,6 +2842,8 @@ function setupPhotoEstimate() {
       const el = $(id), value = answer[id];
       if (!el || String(el.value || "").trim() || !Number.isFinite(value)) return;
       el.value = String(value);
+      /* Worked out from height and weight alone: calculateSize() leaves it out (measured()). */
+      if (answer.derived?.includes(id)) el.dataset.derived = "1"; else delete el.dataset.derived;
       const tag = tagOf(id); if (tag) tag.hidden = false;
       filled++;
     });
@@ -16702,8 +16726,9 @@ async function submitIdentity() {
  * @param {string}      size - the CALCULATED size (S/M/L/XL…)
  */
 function logSessionMeasurements(item, size) {
-  const num = (id) => { const el = $(id); return el && el.value ? parseFloat(el.value) : null; };
-  // All entered measurements, grouped into one object per the payload spec.
+  const num = (id) => { const el = $(id); return el && el.value && !el.dataset?.derived ? parseFloat(el.value) : null; };
+  // All entered measurements, grouped into one object per the payload spec. One the photo estimate only derived
+  // from height and weight is left out: saved, it would come back on the next visit as a measurement.
   const measurements = {
     height: num("height"),
     weight: num("weight"),
@@ -23077,7 +23102,7 @@ function savePlace() {
       : PEAR_OTP_PENDING ? "otp" : shown("sizeForm") ? "size" : shown("identityForm") ? "identity" : "";
     if (!screen) { sessionStorage.removeItem(PLACE_KEY); return; }
     const fields = {};
-    for (const id of PLACE_FIELDS) if ($(id)?.value) fields[id] = $(id).value;
+    for (const id of PLACE_FIELDS) if ($(id)?.value && !$(id).dataset?.derived) fields[id] = $(id).value;   // derived: not a measurement
     sessionStorage.setItem(PLACE_KEY, JSON.stringify({
       item: placeItem(), at: Date.now(), screen, fields, gender: currentUserGender || null,
       size: screen === "room" ? activeTryOnSize : null, mode: fitMode,

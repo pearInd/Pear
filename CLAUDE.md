@@ -2697,7 +2697,7 @@ The owner: "it starts too early - it should start only when the whole body is in
   (CLAHE, 360 rows, 6 tiles, clip 8), through the turn as well. Decided in the go-live gate only; everyone else's picture is the camera's own. Flips 8 -> 2
   and 10 -> 1. **5 tiles with clip 16 looked as good standing still and ruined the turn** (13 flips) - measure a new setting on the turn too.
   `?pose_contrast=0` is off; a TEST record logs `pose-contrast`; `pose-contrast` test. **Limits:** at 5 levels a man with his arms near
-  his body was still refused for 45s; in the room run one white turn of six ended with the back on the front. Not seen on a real white room.
+  his body was still refused for 45s; in the room run two white turns of eight sent the back again as the shopper came to rest (one corrected itself at once). Not seen on a real white room.
 - `body-presence-gate` §9, `live-timer`, `torso-twist` §4.3c. A clip cut at the feet (the rig's u20/u21/u22/vneck/yellow) needs `full_body=0`.
 
 ---
