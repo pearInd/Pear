@@ -254,6 +254,11 @@ console.log("\n── §4 where it is wired ──");
   check("§4.3b the presence gate teaches the square-on widths from its own inferences (learning only, typeof-guarded)",
     /typeof torsoTwistObserve === "function" && typeof bodyContourSignature === "function"/.test(gate) &&
     /if \(sig && Number\.isFinite\(sig\.yaw\)\) torsoTwistObserve\(poseResult, Math\.abs\(sig\.yaw\), Date\.now\(\)\);/.test(gate));
+  /* THE WHOLE BODY, HELD (2026-12-30): under the full-body gate only the hold that opens it teaches, from a fresh state. */
+  const teach = between(APP, "function teachSquareOnBaseline(", "\n}\n"), held = between(APP, "async function holdFullBody(", "\n}\n");
+  check("§4.3c ...and the full-body gate teaches only from its hold: the first whole reading starts the state afresh",
+    /if \(whole\) teachSquareOnBaseline\(result, hold\.count === 1\);/.test(held) && !/torsoTwistObserve/.test(held) &&
+    /if \(first && typeof makeTwistState === "function"\) \{ _poseTwist = makeTwistState\(\);/.test(teach));
   check("§4.3 the pose loop reads it from the SAME inference, typeof-guarded (body-presence-gate runs this standalone)",
     /typeof torsoTwistObserve === "function" \? torsoTwistObserve\(result, Math\.abs\(sig\.yaw\), now\)/.test(pose));
   check("§4.4 the engine was not touched for it (no twist rule in lib/orient-engine.js)",

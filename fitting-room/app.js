@@ -6256,7 +6256,7 @@ function mockLandmark(x, y, z, visibility) {
 /**
  * A full 33-entry landmark array for a body rotated `deg` about its vertical axis.
  * Only the indices the room actually reads carry meaning (shoulders 11/12, hips 23/24,
- * knees 25/26); the rest are filled so array length and shape match the real result.
+ * knees 25/26, and the arms, nose and ankles for the go-live gate); the rest are filled so array length and shape match the real result.
  * @param {number} deg 0 = facing camera, 180 = facing away
  * @param {number} gapDeg unreadable half-band around edge-on
  * @returns {{landmarks: Array<Array>, worldLandmarks: Array<Array>}}
@@ -6295,6 +6295,11 @@ function mockPoseSkeleton(deg, gapDeg) {
   pts[0] = mockLandmark(cx, 0.2, 0, vis);                                // NOSE
   pts[27] = mockLandmark(cx + HIP * cos, 0.95,      -HIP * sin, vis);  // LEFT_ANKLE
   pts[28] = mockLandmark(cx - HIP * cos, 0.95,       HIP * sin, vis);  // RIGHT_ANKLE
+  /* ...and the arms hanging beside it - the gate refuses a body whose elbows are not outside its shoulders (2026-12-31). */
+  for (const [left, y] of [[13, 0.48], [15, 0.6], [19, 0.63]]) {
+    pts[left] = mockLandmark(cx + SH * 1.1 * cos, y, -SH * 1.1 * sin, vis);       // ELBOW, WRIST, INDEX
+    pts[left + 1] = mockLandmark(cx - SH * 1.1 * cos, y, SH * 1.1 * sin, vis);
+  }
 
   /* worldLandmarks are metric rather than normalised, but every reader treats them as
      "the same skeleton, parallel array" - so the same points, scaled, is the honest
@@ -7687,6 +7692,7 @@ function teardown() {
   // rather than the only one - deliberately, since it is the timer most likely to be
   // running at the exact moment a session ends.
   stopFrameFreezeWatch();
+  if (typeof resetPoseContrast === "function") resetPoseContrast();   // the next reader sees the camera's own picture
   // The self-timer's stage countdown and its plan (see "CAMERA GUIDE + SELF-TIMER"). A reveal it
   // was holding resolves after this returns and is dropped by the sessionGen bump above.
   if (typeof cancelGoCountdown === "function") cancelGoCountdown();
@@ -7792,6 +7798,7 @@ function resetTryOnSession() {
   _poseFacingSep = null; _poseFacingAt = 0; _poseTorsoLostAt = 0;
   _poseOrd = null; _poseOrdAt = 0;
   if (typeof _poseHeadOut !== "undefined") _poseHeadOut = false;
+  if (typeof _fullBodyConfirmed !== "undefined") { _fullBodyConfirmed = null; _revealHoldGen = null; }
   /* EVERY SESSION STARTS FROM THE STATE THE PAGE'S FIRST ONE DID (2026-10-18). The owner: "the first measurement was perfect -
      make the rest like it". Three sessions in one page (mve7qrij, mve7rdka, mve7rxzh): the first learned the shoulder
      baseline in its own gate and read the shoulder order through the whole turn; the second and third started from the
@@ -7803,6 +7810,7 @@ function resetTryOnSession() {
   if (typeof makeTwistState === "function" && typeof _poseTwist !== "undefined") _poseTwist = makeTwistState();
   if (typeof _poseFocus !== "undefined") _poseFocus = null;
   if (typeof _poseFullMisses !== "undefined") _poseFullMisses = 0;
+  if (typeof resetPoseContrast === "function") resetPoseContrast();
   if (retired.length) {
     console.warn(`[PEAR] try-on reset: the previous session left ${retired.join(" + ")} running - retired before this one starts`);
   }
@@ -15540,6 +15548,25 @@ function stampMeasurementsDate() {
   try { localStorage.setItem(PEAR_LAST_MEASUREMENTS_KEY, new Date().toISOString()); } catch {}
 }
 
+/* THE BUG THIS CLOSES (Yair, 2026-12-31): "it says a month passed, fill in the measurements, though it hasn't." The
+   clock above and the consent live in this browser, so signing in from another store, another browser or after a
+   log-out found neither. The server knows the account's last fitting (`last_fitting_at`); a browser with NO date of
+   its own starts from that one - a date it does have always wins. The same fitting proves the consent: the room is
+   entered, and a fitting recorded, only after these terms were accepted - so it counts only from the day after this
+   version of them, and never over a record here (an older version, or a withdrawal: clearTermsConsent()). */
+function adoptAccountHistory(user) {
+  const at = Date.parse((user && user.last_fitting_at) || "");
+  if (!Number.isFinite(at)) return;
+  try {
+    if (!localStorage.getItem(PEAR_LAST_MEASUREMENTS_KEY)) localStorage.setItem(PEAR_LAST_MEASUREMENTS_KEY, new Date(at).toISOString());
+    if (!localStorage.getItem(PEAR_CONSENT_KEY) && at > Date.parse(PEAR_TERMS_VERSION) + 24 * 60 * 60 * 1000) {
+      localStorage.setItem(PEAR_CONSENT_KEY, JSON.stringify({
+        version: PEAR_TERMS_VERSION, terms: true, measurements: true, acceptedAt: new Date(at).toISOString(), from: "account",
+      }));
+    }
+  } catch {}
+}
+
 /* =============================================================================
    MONTHLY RE-AUTHENTICATION
    -----------------------------------------------------------------------------
@@ -15678,7 +15705,8 @@ function recordTermsConsent() {
 }
 
 function clearTermsConsent() {
-  try { localStorage.removeItem(PEAR_CONSENT_KEY); } catch {}
+  /* A record of "no", not an empty place: an empty one is filled from the account (adoptAccountHistory). */
+  try { localStorage.setItem(PEAR_CONSENT_KEY, JSON.stringify({ withdrawn: true })); } catch {}
 }
 
 /* Paint the consent lock. Writes [aria-disabled] and never [disabled] - see TWO
@@ -15839,7 +15867,8 @@ function showSizeForm(opts) {
                                 current PEAR_TERMS_VERSION is on record. Without
                                 it: the measurement form, prefilled, once (see
                                 COMPLIANCE above showSizeForm). */
-function routeUser(user) {
+function routeUser(user, { signedIn = false } = {}) {
+  if (typeof adoptAccountHistory === "function") adoptAccountHistory(user);
   // `age` is deliberately NOT carried onto PEAR_USER any more, even when the server
   // still returns a stored one - that value is what the profile popover was painting
   // as "גיל: 5" for a visitor who was never asked. See the "AGE - REMOVED" note.
@@ -15868,17 +15897,17 @@ function routeUser(user) {
       // exactly the same blocking "no matching size" state a fresh visitor would
       // hit, instead of bypassing it entirely via this fast path.
       if (currentUserSize && hasTermsConsent()) {
-        // instant:true - this visitor never saw Screen 1 (pre-paint gate kept
-        // #screen-calculator hidden the whole time), so skip the branded transition
-        // and land directly on the camera with zero visible animation/delay.
-        goToFitting({ instant: true });
+        // A known device never saw Screen 1 (the pre-paint gate kept it hidden), so it lands on the
+        // camera with no animation. A shopper who has just signed in on it gets the logo that becomes
+        // a shirt, exactly as after the measurements (Yair, 2026-12-31).
+        goToFitting({ instant: !signedIn });
         return;
       }
       if (currentUserSize) {
         console.log("[PEAR] returning device, no terms consent on record for v" +
           PEAR_TERMS_VERSION + " → size form (prefilled) instead of the instant skip");
       }
-      showSizeForm({ refreshNotice: true });
+      showSizeForm();   // no size or no consent on record - but no month has passed, so no word of one
     });
     return;
   }
@@ -16348,12 +16377,14 @@ async function setupIdentityGate() {
 /* =============================================================================
    PASSKEY SIGN-IN (CLAUDE.md §7.43) - instead of the e-mailed code, never in its place: the code stays the default,
    and every failure here leaves the shopper on the name + email form exactly as it was.
-     · the button on the first screen shows only on a device that can, and only while the server has passkeys on
+     · the button on the first screen shows only where a passkey was already added or used (Yair, 2026-12-31: with
+       none, it is not offered at all), on a device that can, and only while the server has passkeys on
      · right after a code is accepted the room offers to add one ("not now" goes on as before)
    The device part is passkey.js; the checks are lib/passkeys.js.
    ============================================================================= */
-const PASSKEY_KEY = "pear_passkey";            // this browser has one: its button comes first. Survives a log-out
+const PASSKEY_KEY = "pear_passkey";            // this browser has one: its button is shown. Survives a log-out
 const PASSKEY_OPTIONS_FRESH_MS = 8 * 60_000;   // the server's challenge lives ten minutes
+const PASSKEY_DONE_MS = 1350;                  // .passkey-done in style.css runs this long
 let passkeyReady = false, passkeyTicket = null, passkeyBusy = false;
 let passkeyLogin = null;                       // { at, ready } - fetched before the press, so the press can ask at once
 
@@ -16385,8 +16416,17 @@ async function setupPasskeySignIn() {
   if (!(await window.PearPasskey.supported())) return;
   try { await passkeyLoginOptions(); } catch { return; }   // not set up on the server: the room is as it was
   passkeyReady = true;
-  try { $("identityForm").classList.toggle("has-passkey", localStorage.getItem(PASSKEY_KEY) === "1"); } catch {}
-  box.hidden = false;
+  try { box.hidden = localStorage.getItem(PASSKEY_KEY) !== "1"; } catch {}
+}
+
+/* The device said yes: the scan frame closes into a ring and the face becomes a check (style.css, .passkey-done).
+   Resolves when it has been seen; the next screen comes after it. */
+function celebratePasskey(word) {
+  const el = $("passkeyDone");
+  if (!el) return Promise.resolve();
+  $("passkeyDoneText").textContent = t(word);
+  el.hidden = false;
+  return new Promise((done) => setTimeout(() => { el.hidden = true; done(); }, PASSKEY_DONE_MS));
 }
 
 async function signInWithPasskey() {
@@ -16406,11 +16446,13 @@ async function signInWithPasskey() {
     try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {}
     PEAR_REAUTH_USER = null;
     console.log("[identity] passkey sign-in:", user.id);
-    routeUser(user);
+    await celebratePasskey("passkeyDone");
+    routeUser(user, { signedIn: true });
   } catch (err) {
     console.warn("[identity] passkey sign-in failed:", err?.name, err?.message);
     passkeyLogin = null;
     passkeyLoginOptions().catch(() => {});
+    if (err?.message === "unknown_passkey") { try { localStorage.removeItem(PASSKEY_KEY); } catch {} }   // not offered next time
     if (errEl) { errEl.textContent = t(err?.message === "unknown_passkey" ? "passkeyUnknown" : "passkeyFailed"); errEl.hidden = false; }
   } finally {
     passkeyBusy = false;
@@ -16431,9 +16473,9 @@ function offerPasskey(next) {
   const finish = (saved) => {
     if (over) return;
     over = true;
-    if (saved) { try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {} toast(t("passkeySaved")); }
-    show(false);
-    next();
+    if (!saved) { show(false); next(); return; }
+    try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {}
+    celebratePasskey("passkeySaved").then(() => { show(false); next(); });
   };
   const ready = passkeyPost("register-options", { ticket });
   ready.catch(() => finish(false));            // nothing to offer after all
@@ -16535,8 +16577,9 @@ function showOtpScreen(email, seconds) {
 
 /* The code was accepted: offer a passkey for next time, then go on. */
 function routeVerified(user) {
-  if (typeof offerPasskey === "function" && offerPasskey(() => routeUser(user))) return;
-  routeUser(user);
+  const next = () => routeUser(user, { signedIn: true });
+  if (typeof offerPasskey === "function" && offerPasskey(next)) return;
+  next();
 }
 
 function hideOtpScreen() {
@@ -17247,11 +17290,13 @@ function liveTimerConnected() {
  */
 function revealAfterCountdown(gen) {
   const plan = _liveTimerPlan;
-  if (!plan) { startBillingWindow(gen); return; }
+  /* The measurement opens only on a whole body (holdRevealForBody). typeof-guarded: live-timer runs this block alone. */
+  const open = () => (typeof holdRevealForBody === "function" ? holdRevealForBody(gen, () => startBillingWindow(gen)) : startBillingWindow(gen));
+  if (!plan) { open(); return; }
   if (plan.heldGen === gen) return;
   plan.heldGen = gen;
   const cd = _goCountdown;
-  if (!cd || !cd.running) { _liveTimerPlan = null; startBillingWindow(gen); return; }
+  if (!cd || !cd.running) { _liveTimerPlan = null; open(); return; }
   if (typeof firstFrameGuardTimer !== "undefined" && firstFrameGuardTimer) {
     clearTimeout(firstFrameGuardTimer); firstFrameGuardTimer = null;
   }
@@ -17261,7 +17306,7 @@ function revealAfterCountdown(gen) {
     if (gen !== sessionGen) return;          // torn down during the hold
     if (_liveTimerPlan === plan) _liveTimerPlan = null;
     cd.close();
-    startBillingWindow(gen);
+    open();
   });
 }
 
@@ -18593,7 +18638,9 @@ async function goLive() {
     _liveTimerPlan = { seconds: liveTimerSec, mode: liveTimer, heldGen: null };
     setLiveTimerMenu(false);
     if (typeof traceOrient === "function") traceOrient("timer", { s: liveTimerSec, mode: liveTimer });
-    runGoCountdown(liveTimerSec, liveTimer);
+    /* THE NUMBERS START ONCE THE WHOLE BODY IS IN FRAME (2026-12-30): under the full-body gate the stage waits for it (below);
+       it draws over the gate's guidance, and a count that ran while the feet were still cut off would start too early. */
+    if (!(typeof fullBodyGateEnabled === "function" && fullBodyGateEnabled())) runGoCountdown(liveTimerSec, liveTimer);
     /* A press before the preview warm-up finished: warm it now, under the countdown, rather than
        leave the pose model's heavy first inference for the fitting (see warmPoseInference()). */
     if (typeof warmPoseInference === "function") warmPoseInference();
@@ -18653,7 +18700,8 @@ async function goLive() {
        UNLIKE the black-screen check, this one NEVER REFUSES. It delays, shows the
        "step into frame" overlay while it waits, and proceeds anyway on timeout or with
        no usable detector - see awaitBodyPresence(). A shopper the model cannot see must
-       still get their try-on. */
+       still get their try-on. ONE EXCEPTION: a pose model that answers and does not see the whole
+       body, head to feet, starts nothing ("not-full" below). */
     /* ...and under a self-timer too, as on main. It was skipped there for one day (2026-09-29) so
        the session could connect at the press - and a session opened while the shopper was still
        walking back had no legs in frame: the render invented them (long trousers and shoes, the
@@ -18670,15 +18718,18 @@ async function goLive() {
     /* THE WHOLE BODY WAS NOT IN FRAME (awaitBodyPresence's full-body rule, 2026-10-18): no session opens - nothing was minted
        or billed - and the shopper is told how to stand, exactly as the black screen above is. */
     if (presence === "not-full") {
-      showCamError("לא רואים את כל הגוף בפריים. התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים, ונסו שוב.");
+      showCamError(t("presenceNotFull"));
       /* A TEST session posts its record now - no session will end to post it, and "it wouldn't let me measure" needs it. */
       if (typeof traceSessionEnd === "function") traceSessionEnd("not-full");
       return;   // finally{} resets busy, the capture button and any self-timer; no billed session opened
     }
+    /* The room was closed or left while the gate waited: nothing opens behind the shopper. */
+    if (presence === "aborted") { if (typeof traceSessionEnd === "function") traceSessionEnd("left"); return; }
     if (presence !== "present") {
       console.warn(`[go-live] presence gate did not confirm (${presence}) - continuing`);
     }
     hidePresenceOverlay();   // belt-and-braces: never leave it over a live session
+    if (_liveTimerPlan && !_goCountdown) runGoCountdown(_liveTimerPlan.seconds, _liveTimerPlan.mode);
 
     /* BUG FIX (cross-run mode persistence): a PREVIOUS session in this same page load
        may have downgraded currentAngle to "front" below (watcher couldn't arm that
@@ -19232,31 +19283,143 @@ function presenceFromPoseResult(result, category) {
    and the head, knees and ankles at FULL_BODY_MIN_VISIBILITY - BlazePose reads ankles less surely than shoulders even in
    full view, and the in-frame test is what tells a cut-off foot from a visible one. Measured on the owner's clips before
    it shipped (CLAUDE.md §7.11). Only the GO-LIVE gate asks this; the mid-session watcher (startPresenceWatcher) keeps the
-   torso rule, so a turn or a step never dims a session already running. OFF BY DEFAULT since the same evening (see
-   fullBodyGateEnabled - the owner: "the back/front got ruined, put it back"); `?full_body=1` turns it on. */
+   torso rule, so a turn or a step never dims a session already running.
+   ON FOR EVERYONE SINCE 2026-12-30 (the owner: "it starts too early - only when the whole body is inside the frame"). It had
+   been turned off the evening it shipped ("the back/front got ruined, put it back"), and the cause found then is what changed
+   before it came back: the gate taught the shoulder baseline WHILE THE SHOPPER WALKED BACK. Now only the readings of the hold
+   that opens the gate teach it (holdFullBody). `?full_body=0` is the torso gate.
+   THE FEET AND THE TOP OF THE HEAD are asked for too, since the ankles and the nose can be in frame with both cut off. Measured
+   through the room's lite model on one full-length photo cropped step by step: with the toes at the frame's edge they read
+   y 0.98-1.00 at visibility 0.97 (the ankles still 0.94), so only the POSITION tells; heels read 0.55-0.8 in plain sight, so
+   heels and toes are asked for position alone. The model has no point for the top of the head: it sits about HEAD_CROWN_RATIO
+   of the nose-to-shoulder distance above the nose (0.65 on that photo - cropped at the crown it reads 0).
+   ...AND NOTHING IN FRONT OF IT (2026-12-31, the owner, on a frame where a wall covered a woman's side: "only when you really,
+   really see the whole body"). Everything above passed that frame: the model puts a covered shoulder at the wall's edge and
+   still calls it visible (0.99). What gives it away is the SHAPE it is squeezed into, in torso heights: the shoulders come
+   closer together, and the covered elbow falls inside its shoulder. Measured through the room's lite model on five clips, the
+   body clear and square to the lens: shoulders 0.60-0.71, elbows 0.00 or more outside; behind the wall: 0.57 and falling, elbow
+   -0.04 to -0.23. An elbow the model itself doubts (clear 0.84+, covered 0.42-0.78) counts too. A shopper standing sideways
+   fails the same way, and is told the same thing: a clear spot, facing the camera. It is not an occlusion detector: a chair
+   in front of one leg, or anything covering only the middle of the body, can still pass.
+   ...AND THE HANDS, STANDING STILL, IN THE MIDDLE (2026-12-31, the owner again: "in one of the pictures the hand is cut").
+   The clips had opened on a person still walking, a hand already at the wall. The points of a hand cannot settle it: covering
+   half of one moves nothing the model reports (measured by sliding a wall over four frames; only from about 0.15 of a torso does
+   the wrist fall in toward the hip or its visibility drop). So three plain conditions around it: both hands seen, the arms a little
+   away from the body (elbows 0.06+ outside; at the wall -0.03 to 0.05, the owner standing square 0.09-0.13); the body in the middle of the picture, away from whatever stands at its sides, with room for the hand past the model's
+   last point on it; and a hold that is one spot (sameSpot), so nobody is measured mid-step. Looking for the wall's own edge in the
+   pixels was tried and dropped: picture frames and doors behind the owner read the same as a wall in front of someone. */
 const FULL_BODY_PARTS = Object.freeze([
   ["head", [0]], ["shoulders", [11, 12]], ["hips", [23, 24]], ["knees", [25, 26]], ["ankles", [27, 28]],
 ]);
+const FULL_BODY_FEET = Object.freeze([29, 30, 31, 32]);   // heels and toes: inside the frame, whatever their visibility
+const FULL_BODY_ARMS = Object.freeze([13, 14, 15, 16, 19, 20]);   // elbows, wrists, fingers: inside the frame as well
 const FULL_BODY_MIN_VISIBILITY = 0.5;
-const FULL_BODY_EDGE = 0.01;
+const FULL_BODY_LEG_VISIBILITY = 0.65;  // knees and ankles (clear: 0.65+ within a second; behind a box: 0.42-0.6)
+const CLEAR_SHOULDERS_MIN = 0.57;       // the shoulder line, facing the lens, in torso heights
+const CLEAR_ELBOW_INSIDE_MAX = 0.03;    // how far an elbow may sit inside its own shoulder, in torso heights
+const CLEAR_ELBOW_VISIBILITY = 0.8;
+const CLEAR_HAND_OUTSIDE_MIN = 0.2;     // how far a wrist must hang outside its own hip, in torso heights
+const CLEAR_ARM_OUTSIDE_MIN = 0.06;     // ...and an elbow outside its shoulder: arms a little away from the body
+const CLEAR_HAND_VISIBILITY = 0.8;      // the wrists (clear: 0.84+; half covered: 0.5-0.8)
+const HAND_REACH = 0.12;                // the hand goes on past the model's last point on it, in torso heights
+const FULL_BODY_OFF_CENTER = 0.12;      // how far the body's middle may be from the picture's middle, as a share of its width
+const HOLD_STILL_MOVE = 0.15;           // a hold is one place: the body's middle may drift this far, in torso heights...
+const HOLD_STILL_SCALE = 0.08;          // ...and its size this much, before the hold starts over
+const FULL_BODY_EDGE = 0.02;            // the margin kept from every edge, as a share of the frame
+const HEAD_CROWN_RATIO = 0.65;
+const FULL_BODY_HOLD_MS = 800;          // the whole body, without a break, before anything starts
+const FULL_BODY_WAIT_MS = 45_000;       // the guidance stays up this long; then the button comes back
+const REVEAL_BODY_WAIT_MS = 8_000;      // the same, once the session is open (it costs render time)
 
-/** @returns {boolean} the go-live gate requires the whole body - OFF by default since the evening it shipped (?full_body=1 turns
-    it on). The owner, on the sessions after it: "the back/front got ruined - put it back as it was, keep the shirt as now".
-    It made them stand twice as far for a pose model that reads a smaller body, and the gate teaches the shoulder baseline
-    while they walk back (THE BASELINE RE-LEARNS records that failure); the torso gate is what the "amazing" session ran. */
+/** @returns {boolean} the go-live gate requires the whole body - every shopper's; `?full_body=0` is the torso gate. */
 function fullBodyGateEnabled() {
-  try { return new URLSearchParams(location.search).get("full_body") === "1"; } catch (_) { return false; }
+  try { return new URLSearchParams(location.search).get("full_body") !== "0"; } catch (_) { return true; }
 }
 
 /** The body parts of ONE skeleton not visibly inside the frame - [] is the whole body.
-    @param {Array<{x?:number,y?:number,visibility?:number}>|null|undefined} landmarks  @returns {string[]} */
-function fullBodyMiss(landmarks) {
+    @param {Array<{x?:number,y?:number,visibility?:number}>|null|undefined} landmarks
+    @param {number} aspect the picture's width over its height (x and y are shares of different sides)  @returns {string[]} */
+function fullBodyMiss(landmarks, aspect) {
   if (!Array.isArray(landmarks) || !landmarks.length) return FULL_BODY_PARTS.map(([name]) => name);
   const inside = (v) => Number.isFinite(v) && v >= FULL_BODY_EDGE && v <= 1 - FULL_BODY_EDGE;
-  return FULL_BODY_PARTS.filter(([, idx]) => !idx.every((i) => {
-    const lm = landmarks[i];
-    return !!lm && Number(lm.visibility ?? 0) >= FULL_BODY_MIN_VISIBILITY && inside(Number(lm.x)) && inside(Number(lm.y));
-  })).map(([name]) => name);
+  const placed = (lm) => !!lm && inside(Number(lm.x)) && inside(Number(lm.y));
+  const miss = FULL_BODY_PARTS.filter(([, idx]) => !idx.every((i) =>
+    placed(landmarks[i]) && Number(landmarks[i].visibility ?? 0) >= (i >= 25 ? FULL_BODY_LEG_VISIBILITY : FULL_BODY_MIN_VISIBILITY)))
+    .map(([name]) => name);
+  if (!miss.includes("ankles") && !FULL_BODY_FEET.every((i) => placed(landmarks[i]))) miss.push("feet");
+  if (!miss.includes("head") && !miss.includes("shoulders")) {
+    const nose = Number(landmarks[0].y), shoulders = (Number(landmarks[11].y) + Number(landmarks[12].y)) / 2;
+    if (!(shoulders > nose) || nose - HEAD_CROWN_RATIO * (shoulders - nose) < 0) miss.push("head");
+  }
+  const spot = bodySpot(landmarks, aspect), reach = HAND_REACH * spot.torso / aspect;
+  if (!FULL_BODY_ARMS.every((i) => placed(landmarks[i]) && Number(landmarks[i].x) >= reach && Number(landmarks[i].x) <= 1 - reach)) miss.push("arms");
+  if (!miss.includes("shoulders") && !miss.includes("hips")) {
+    if (!bodyIsClear(landmarks, aspect)) miss.push("hidden");
+    else if (!handsAreClear(landmarks, aspect)) miss.push("hands");
+    if (Math.abs(spot.x / aspect - 0.5) > FULL_BODY_OFF_CENTER) miss.push("center");
+  }
+  return miss;
+}
+
+/** Where the torso is and how big, all in picture heights. */
+function bodySpot(landmarks, aspect) {
+  const sum = (k, ...idx) => idx.reduce((n, i) => n + Number(landmarks[i]?.[k]), 0);
+  return { x: sum("x", 11, 12, 23, 24) / 4 * aspect, y: sum("y", 11, 12, 23, 24) / 4,
+    torso: Math.abs(sum("y", 23, 24) - sum("y", 11, 12)) / 2 };
+}
+
+/** Both hands seen, the arms hanging a little away from the body. */
+function handsAreClear(landmarks, aspect) {
+  const { torso } = bodySpot(landmarks, aspect);
+  const across = (a, b) => (Number(landmarks[a]?.x) - Number(landmarks[b]?.x)) * aspect / torso;
+  return across(15, 23) >= CLEAR_HAND_OUTSIDE_MIN && across(24, 16) >= CLEAR_HAND_OUTSIDE_MIN &&
+    across(13, 11) >= CLEAR_ARM_OUTSIDE_MIN && across(12, 14) >= CLEAR_ARM_OUTSIDE_MIN &&
+    [15, 16].every((i) => Number(landmarks[i].visibility ?? 0) >= CLEAR_HAND_VISIBILITY);
+}
+
+/** Is this the spot the hold started on? A shopper still walking has not been "held in frame". */
+function sameSpot(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= HOLD_STILL_MOVE * a.torso && Math.abs(b.torso / a.torso - 1) <= HOLD_STILL_SCALE;
+}
+
+/** Nothing covers the shopper's sides, and they face the lens - see "AND NOTHING IN FRONT OF IT" above. */
+function bodyIsClear(landmarks, aspect) {
+  const at = (i, k) => Number(landmarks[i]?.[k]);
+  const torso = Math.abs(at(23, "y") + at(24, "y") - at(11, "y") - at(12, "y")) / 2;
+  const across = (a, b) => (at(a, "x") - at(b, "x")) * aspect / torso;   // positive: the shopper's left of the two is on their left
+  return across(11, 12) >= CLEAR_SHOULDERS_MIN &&
+    across(13, 11) >= -CLEAR_ELBOW_INSIDE_MAX && across(12, 14) >= -CLEAR_ELBOW_INSIDE_MAX &&
+    [13, 14].every((i) => Number(landmarks[i].visibility ?? 0) >= CLEAR_ELBOW_VISIBILITY);
+}
+
+/** What to tell the shopper about a frame that is not a whole body - an i18n key. @param {Array|null} landmarks @param {string[]} miss */
+function fullBodyGuidance(landmarks, miss) {
+  if (!Array.isArray(landmarks) || !landmarks.length) return "presenceNoBody";
+  const off = (i) => { const x = Number(landmarks[i]?.x); return x < FULL_BODY_EDGE || x > 1 - FULL_BODY_EDGE; };
+  if ([11, 12, 23, 24].some(off)) return "presenceSide";
+  const head = miss.includes("head"), feet = miss.includes("ankles") || miss.includes("feet");
+  if (miss.includes("hips") || miss.includes("knees") || (head && feet)) return "presencePrompt";   // far too close: step back
+  if (feet) return "presenceFeet";
+  if (head) return "presenceHead";
+  if (miss.includes("arms")) return "presenceSide";
+  if (miss.includes("hidden")) return "presenceHidden";
+  if (miss.includes("center")) return "presenceCenter";
+  if (miss.includes("hands")) return "presenceHands";
+  return "presenceNoBody";
+}
+
+/** The hold: whole-body readings in a row, spanning FULL_BODY_HOLD_MS; any other reading starts it over. */
+function makeFullBodyHold(holdMs = FULL_BODY_HOLD_MS, needed = POSE_CONSECUTIVE_FRAMES) {
+  let since = null, n = 0;
+  return {
+    feed(ok, now) {
+      if (!ok) { since = null; n = 0; return false; }
+      if (since === null) since = now;
+      n++;
+      return n >= needed && now - since >= holdMs;
+    },
+    get count() { return n; },
+  };
 }
 
 /**
@@ -19730,7 +19893,8 @@ function detectPoseFrame(detector, video) {
   /* The whole frame, exactly as always - unless the whole frame has stopped finding a body, in
      which case a window around the shopper (see POSE FOCUS WINDOW below). One call either way. */
   const win = typeof poseFocusWindow === "function" ? poseFocusWindow(video) : null;
-  const result = detector.detectForVideo(win ? win.canvas : video, ts);
+  const seen = win ? win.canvas : video;
+  const result = detector.detectForVideo(typeof poseContrastPicture === "function" ? poseContrastPicture(seen) : seen, ts);
   return typeof poseFocusSettle === "function" ? poseFocusSettle(result, video, win) : result;
 }
 
@@ -19811,6 +19975,137 @@ function poseFocusSettle(result, video, win) {
     _poseFocus = null; _poseFullMisses = 0;
   }
   return result;
+}
+
+/* ── WHITE ON WHITE - "it should recognise well even when the background is white and the clothes are white" (2026-12-31) ──
+   Measured on camera clips repainted as a white room with whiter clothes (head and hands kept): with the clothes 10 levels
+   (of 255) from the wall the model's points drift, at 5 it puts the knees 0.4 of a torso away or finds nobody - so the gate never
+   opened, or would have opened on points that are not the body. The picture still holds the outline; it is only faint. So for
+   such a shopper the model is handed a copy with its LOCAL contrast raised (contrast-limited histogram equalisation over
+   tiles, 360 rows, a few ms): the same clips read within 0.04-0.08 of a torso of the true points.
+   ONLY FOR SUCH A SHOPPER. The gate looks at the picture beside the body (bodyBlendsIn): twelve spots down the torso and legs,
+   each against the background at its side; six that differ by under POSE_BLEND_DIFF turn it on. The recorded clips read 0-5, the
+   repainted ones 6-12. It also comes on after POSE_CONTRAST_MISSES readings with no body at all, and goes off again if the body
+   it then finds stands out by itself. It is decided in the go-live gate only and kept for the session's turn; everyone else's
+   readings are the camera's own picture, exactly as before. The full-body rule itself is unchanged: it judges the points, whichever
+   picture they were read from. `?pose_contrast=0` is off; a TEST record logs `pose-contrast`. */
+const POSE_CONTRAST_ROWS = 360, POSE_CONTRAST_TILES = 6, POSE_CONTRAST_CLIP = 8;
+const POSE_CONTRAST_MISSES = 8;
+const POSE_BLEND_DIFF = 24, POSE_BLEND_SPOTS = 6;
+let _poseContrast = false, _poseContrastMisses = 0, _poseContrastReturns = 0;
+let _poseContrastCanvas = null, _poseBlendCanvas = null;
+
+function resetPoseContrast() { _poseContrast = false; _poseContrastMisses = 0; _poseContrastReturns = 0; }
+
+/** The picture, POSE_CONTRAST_ROWS high at most, on `canvas` (made when null). null when it cannot be read. */
+function smallPicture(source, canvas) {
+  const sw = source.videoWidth || source.naturalWidth || source.width, sh = source.videoHeight || source.naturalHeight || source.height;
+  if (!(sw > 0 && sh > 0) || typeof document === "undefined") return null;
+  const k = Math.min(1, POSE_CONTRAST_ROWS / sh), w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  const c = canvas || document.createElement("canvas");
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(source, 0, 0, w, h);
+  return { c, g, w, h, image: g.getImageData(0, 0, w, h) };
+}
+
+/** What the model looks at: the source itself, or its contrast-raised copy while _poseContrast is on. */
+function poseContrastPicture(source) {
+  if (!_poseContrast) return source;
+  try {
+    const small = smallPicture(source, _poseContrastCanvas);
+    if (!small) return source;
+    _poseContrastCanvas = small.c;
+    raiseLocalContrast(small.image.data, small.w, small.h);
+    small.g.putImageData(small.image, 0, 0);
+    return small.c;
+  } catch (_) { return source; }
+}
+
+/** Contrast-limited equalisation of the brightness, tile by tile, blended between tiles; the colours move with it. In place. */
+function raiseLocalContrast(d, w, h) {
+  const n = w * h, luma = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) luma[i] = (77 * d[j] + 150 * d[j + 1] + 29 * d[j + 2]) >> 8;
+  const ty = POSE_CONTRAST_TILES, tx = Math.max(2, Math.round(ty * w / h));
+  const map = new Float32Array(tx * ty * 256), hist = new Float32Array(256);
+  for (let b = 0; b < ty; b++) for (let a = 0; a < tx; a++) {
+    hist.fill(0);
+    const x0 = (a * w / tx) | 0, x1 = ((a + 1) * w / tx) | 0, y0 = (b * h / ty) | 0, y1 = ((b + 1) * h / ty) | 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) hist[luma[y * w + x]]++;
+    const count = Math.max(1, (x1 - x0) * (y1 - y0)), limit = POSE_CONTRAST_CLIP * count / 256;
+    let excess = 0;
+    for (let v = 0; v < 256; v++) if (hist[v] > limit) { excess += hist[v] - limit; hist[v] = limit; }
+    for (let v = 0, sum = 0; v < 256; v++) { sum += hist[v] + excess / 256; map[(b * tx + a) * 256 + v] = sum * 255 / count; }
+  }
+  for (let y = 0, i = 0, j = 0; y < h; y++) {
+    const v = Math.max(0, Math.min(ty - 1, (y + 0.5) * ty / h - 0.5)), b = v | 0, b1 = Math.min(ty - 1, b + 1), fy = v - b;
+    for (let x = 0; x < w; x++, i++, j += 4) {
+      const u = Math.max(0, Math.min(tx - 1, (x + 0.5) * tx / w - 0.5)), a = u | 0, a1 = Math.min(tx - 1, a + 1), fx = u - a, k = luma[i];
+      const to = (map[(b * tx + a) * 256 + k] * (1 - fx) + map[(b * tx + a1) * 256 + k] * fx) * (1 - fy)
+        + (map[(b1 * tx + a) * 256 + k] * (1 - fx) + map[(b1 * tx + a1) * 256 + k] * fx) * fy;
+      d[j] += to - k; d[j + 1] += to - k; d[j + 2] += to - k;   // clamped by the array
+    }
+  }
+}
+
+/* [from joint, to joint, how far along, how far out to the side in torso heights] - down one side of the body */
+const POSE_BLEND_AT = [[0, 1, 0.3, 0.55], [0, 1, 0.55, 0.6], [0, 1, 0.8, 0.65], [1, 2, 0.35, 0.6], [1, 2, 0.7, 0.5], [2, 3, 0.4, 0.45]];
+
+/** How many of twelve spots on the body are nearly the colour of the background beside them. */
+function countBlendSpots(d, w, h, L) {
+  const pt = (i) => ({ x: Number(L[i].x) * w, y: Number(L[i].y) * h });
+  const mean = (px, py) => {
+    const sum = [0, 0, 0]; let n = 0;
+    for (let y = Math.round(py) - 2; y <= Math.round(py) + 2; y++) for (let x = Math.round(px) - 2; x <= Math.round(px) + 2; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const j = (y * w + x) * 4; n++;
+      for (let c = 0; c < 3; c++) sum[c] += d[j + c];
+    }
+    return n ? sum.map((v) => v / n) : null;
+  };
+  const sides = [[11, 23, 25, 27], [12, 24, 26, 28]].map((s) => s.map(pt));
+  const torso = Math.abs(sides[0][1].y + sides[1][1].y - sides[0][0].y - sides[1][0].y) / 2;
+  const middle = (sides[0][0].x + sides[1][0].x + sides[0][1].x + sides[1][1].x) / 4;
+  let near = 0;
+  for (const s of sides) {
+    const out = s[0].x < middle ? -1 : 1;
+    for (const [a, b, along, reach] of POSE_BLEND_AT) {
+      const x = s[a].x + (s[b].x - s[a].x) * along - (a === 0 ? out * torso * 0.08 : 0), y = s[a].y + (s[b].y - s[a].y) * along;
+      const on = mean(x, y), beside = mean(x + out * torso * reach, y);
+      if (on && beside && Math.max(...on.map((v, c) => Math.abs(v - beside[c]))) < POSE_BLEND_DIFF) near++;
+    }
+  }
+  return near;
+}
+
+/** @returns {number|null} the blend spots of this frame, null when the picture cannot be read */
+function bodyBlendsIn(video, landmarks) {
+  try {
+    const small = smallPicture(video, _poseBlendCanvas);
+    if (!small) return null;
+    _poseBlendCanvas = small.c;
+    return countBlendSpots(small.image.data, small.w, small.h, landmarks);
+  } catch (_) { return null; }
+}
+
+/** After each reading of the go-live gate: should the next one look at the raised copy? */
+function settlePoseContrast(video, landmarks, blends = bodyBlendsIn) {
+  try { if (new URLSearchParams(location.search).get("pose_contrast") === "0") return; } catch (_) { /* no page: on */ }
+  const turn = (on, why, spots) => {
+    _poseContrast = on; _poseContrastMisses = 0;
+    if (typeof traceOrient === "function") traceOrient("pose-contrast", { on, why, spots });
+  };
+  if (!landmarks) {
+    if (++_poseContrastMisses >= POSE_CONTRAST_MISSES) turn(!_poseContrast, "no-body");
+    return;
+  }
+  _poseContrastMisses = 0;
+  const spots = blends(video, landmarks);
+  if (spots === null) return;
+  if (!_poseContrast) { if (spots >= POSE_BLEND_SPOTS) turn(true, "blends", spots); return; }
+  /* Found only once raised, yet the body stands out: they most likely just walked in. Twice, though, means it is needed. */
+  if (spots === 0 && _poseContrastReturns < 1) { _poseContrastReturns++; turn(false, "stands-out", spots); }
 }
 
 /* The loaded PoseLandmarker, as a memoized PROMISE - so N callers during preload share
@@ -19921,7 +20216,7 @@ async function nativePresenceFallback(video, category) {
  * no WebAssembly - still gets their try-on.
  *
  * @param {boolean} isBottoms - drives which landmarks are required
- * @returns {Promise<"present"|"timeout"|"skipped">}
+ * @returns {Promise<"present"|"timeout"|"skipped"|"not-full"|"aborted">}
  */
 let _presenceGateMiss = "";   // the parts the last full-body refusal could not see - read into a TEST record's `gate`
 
@@ -19931,16 +20226,13 @@ async function awaitBodyPresence(isBottoms) {
   if (!video) return "skipped";
   const category = isBottoms ? "bottom" : "top";
   /* THE WHOLE BODY (see fullBodyMiss): while the pose model can answer, nothing short of head to ankles opens the gate,
-     and a wait that ends without it REFUSES ("not-full" - goLive() opens no session, bills nothing). The wait is the
-     gate's usual one plus a self-timer's seconds, which are spent walking back. With no pose model at all - it failed to
-     load - nothing here can see legs, and the gate degrades as it always has (§2.5). typeof-guarded: body-presence-gate
-     runs this block standalone. */
+     held for FULL_BODY_HOLD_MS (holdFullBody), and a wait that ends without it REFUSES ("not-full" - goLive() opens no
+     session, bills nothing). With no pose model at all - it failed to load - nothing here can see legs, and the gate
+     degrades as it always has (§2.5). typeof-guarded: body-presence-gate runs this block standalone. */
   const fullBody = typeof fullBodyGateEnabled === "function" && fullBodyGateEnabled();
-  const timerMs = fullBody && typeof _liveTimerPlan !== "undefined" && _liveTimerPlan && _liveTimerPlan.seconds > 0
-    ? _liveTimerPlan.seconds * 1000 : 0;
-  const waitMs = POSE_GATE_TIMEOUT_MS + timerMs;
-  let poseAnswered = false;
+  const waitMs = POSE_GATE_TIMEOUT_MS;
   _presenceGateMiss = "";
+  _fullBodyConfirmed = null;
   /* THE GATE'S WHOLE WAIT IS BOUNDED, the detector's load included (2026-10-04). The gate used to await the
      detector with no limit and only then start its POSE_GATE_TIMEOUT_MS clock. On main the detector comes
      from a CDN the browser has long cached; the hidden build fetches it from our edge (15 MB, scrambled,
@@ -19954,6 +20246,17 @@ async function awaitBodyPresence(isBottoms) {
     loadPoseLandmarker(),
     new Promise((resolve) => setTimeout(() => resolve(null), POSE_GATE_TIMEOUT_MS)),
   ]);
+  if (fullBody && detector) {
+    const verdict = await holdFullBody({ detector, video, waitMs: FULL_BODY_WAIT_MS });
+    if (verdict === "present") {
+      _fullBodyConfirmed = { detector, aspect: typeof _poseAspect === "number" ? _poseAspect : null };
+      console.log(`[PEAR] presence gate: the whole body held in frame, confirmed after ${Date.now() - startedAt}ms`);
+    } else {
+      if (typeof resetPoseContrast === "function") resetPoseContrast();   // no session: the next reader sees the camera's own picture
+      console.warn(`[PEAR] presence gate: ${verdict} after ${Date.now() - startedAt}ms (missing: ${_presenceGateMiss || "?"})`);
+    }
+    return verdict;
+  }
   const gate = makePresenceGate();
   let shownOverlay = false;
 
@@ -19964,13 +20267,6 @@ async function awaitBodyPresence(isBottoms) {
         try {
           const poseResult = detectPoseFrame(detector, video);
           verdict = presenceFromPoseResult(poseResult, category);
-          if (verdict !== null) poseAnswered = true;
-          if (verdict === true && fullBody) {
-            const miss = fullBodyMiss(poseResult.landmarks[primaryPoseIndex(poseResult.landmarks)]);
-            if (miss.length) { verdict = false; _presenceGateMiss = miss.join(","); }
-          } else if (verdict === false && fullBody) {
-            _presenceGateMiss = "body";
-          }
           /* The shopper stands square-on here, before the fitting: the torso-only turn and THE YAW
              GUARD learn their square-on widths from these readings, so both are ready from the
              fitting's first second (the live pose loop only starts at the reveal). Learning only -
@@ -19983,12 +20279,6 @@ async function awaitBodyPresence(isBottoms) {
           console.warn("[PEAR] pose detect failed, degrading:", e?.message || e);
           verdict = null;
         }
-      }
-      /* With a pose model that answers, one frame it could not read is waited out, never handed to the face-only
-         fallback - a face cannot show the legs, and it would open the whole-body gate on a head. */
-      if (verdict === null && fullBody && detector) {
-        await new Promise((r) => setTimeout(r, POSE_SAMPLE_MS));
-        continue;
       }
       if (verdict === null) {
         verdict = await nativePresenceFallback(video, category);
@@ -20010,11 +20300,6 @@ async function awaitBodyPresence(isBottoms) {
       if (!shownOverlay) { showPresenceOverlay(); shownOverlay = true; }
       await new Promise((r) => setTimeout(r, POSE_SAMPLE_MS));
     }
-    /* THE WHOLE BODY WAS NEVER SEEN, by a pose model that was answering: REFUSED (the owner's rule, 2026-10-18). */
-    if (fullBody && poseAnswered) {
-      console.warn(`[PEAR] presence gate: the whole body was not in frame within ${waitMs}ms (missing: ${_presenceGateMiss || "?"}) - not starting`);
-      return "not-full";
-    }
     /* TIMED OUT - and we PROCEED. The shopper asked for a session; a detector that
        cannot find them is not grounds to refuse one. */
     console.warn(`[PEAR] presence gate: timed out after ${waitMs}ms - proceeding anyway`);
@@ -20022,6 +20307,117 @@ async function awaitBodyPresence(isBottoms) {
   } finally {
     if (shownOverlay) hidePresenceOverlay();
   }
+}
+
+/* ── THE WHOLE BODY, HELD (2026-12-30) ─────────────────────────────────────────────────────────────────────────────────
+   One loop for both places that wait for it: the go-live gate, before anything is minted, and the moment of the reveal
+   (holdRevealForBody). It opens on whole-body readings in a row spanning FULL_BODY_HOLD_MS; a reading that is not one starts
+   the hold over. Until then the overlay says what is missing (fullBodyGuidance), in the shopper's language; a sentence
+   changes only when two readings in a row ask for it, so one noisy frame never flickers the words.
+   THE SHOULDER BASELINE IS TAUGHT BY THE HOLD ALONE: its first reading starts the twist state afresh, so nothing learned
+   while the shopper walked back (a bigger body, half turned) reaches the turn - what ruined the turns on 2026-10-18.
+   A pose model that throws on every frame says nothing: after POSE_GATE_TIMEOUT_MS the session proceeds (§2.5). */
+let _fullBodyConfirmed = null;   // { detector, aspect } once the gate saw the whole body - what lets the reveal ask again
+
+/** One reading. @returns {{ miss: string[]|null, landmarks: Array|null, result: object|null }} miss null = could not judge */
+function readFullBody(detector, video) {
+  if (!video.videoWidth) return { miss: null, landmarks: null, result: null };
+  try {
+    const result = detectPoseFrame(detector, video);
+    const torso = presenceFromPoseResult(result, "top");
+    if (torso === null) return { miss: null, landmarks: null, result };
+    const landmarks = result.landmarks[primaryPoseIndex(result.landmarks)] || null;
+    if (typeof settlePoseContrast === "function" && !_fullBodyConfirmed) settlePoseContrast(video, landmarks);
+    const miss = fullBodyMiss(landmarks, video.videoWidth / video.videoHeight);
+    return { miss: miss.length || torso ? miss : ["shoulders"], landmarks, result };
+  } catch (e) {
+    console.warn("[PEAR] pose detect failed:", e?.message || e);
+    return { miss: null, landmarks: null, result: null };
+  }
+}
+
+/** @param {{ detector: object, video: HTMLVideoElement, waitMs: number, alive?: () => boolean }} o
+ *  @returns {Promise<"present"|"not-full"|"timeout"|"aborted">} */
+async function holdFullBody({ detector, video, waitMs, alive = () => true, read = readFullBody }) {
+  const startedAt = Date.now();
+  const hold = makeFullBodyHold();
+  let answered = false, shown = null, wanted = null, spot = null;
+  /* The room was closed, or the shopper went back to the size form: a session must not open behind them. */
+  const gone = () => !alive() || (typeof video.getClientRects === "function" && video.getClientRects().length === 0);
+  try {
+    while (Date.now() - startedAt < waitMs) {
+      if (gone()) return "aborted";
+      const hidden = typeof document !== "undefined" && document.hidden === true;
+      const { miss, landmarks, result } = hidden ? { miss: null } : read(detector, video);
+      const whole = !!miss && miss.length === 0;
+      if (miss) { answered = true; _presenceGateMiss = miss.join(","); }
+      if (whole) {
+        const at = bodySpot(landmarks, video.videoWidth / video.videoHeight);
+        if (hold.count && !sameSpot(spot, at)) hold.feed(false, Date.now());   // moved: the hold starts over from here
+        if (!hold.count) spot = at;
+      }
+      const held = hold.feed(whole, Date.now());
+      if (whole) teachSquareOnBaseline(result, hold.count === 1);
+      if (held) return "present";
+      if (!answered && Date.now() - startedAt >= POSE_GATE_TIMEOUT_MS) return "timeout";
+      if (miss) {
+        const key = whole ? "presenceHold" : fullBodyGuidance(landmarks, miss);
+        /* A shopper already in frame at the press sees no overlay at all - there is nothing to correct. */
+        if (key !== shown && (shown === null ? !whole : key === wanted)) { showPresenceOverlay(key); shown = key; }
+        wanted = key;
+      }
+      await new Promise((r) => setTimeout(r, POSE_SAMPLE_MS));
+    }
+    return answered ? "not-full" : "timeout";
+  } finally {
+    if (shown) hidePresenceOverlay();
+  }
+}
+
+/** Learning only - nothing is published from here. typeof-guarded: body-presence-gate runs this block alone. */
+function teachSquareOnBaseline(poseResult, first) {
+  if (typeof torsoTwistObserve !== "function" || typeof bodyContourSignature !== "function") return;
+  if (first && typeof makeTwistState === "function") { _poseTwist = makeTwistState(); _poseOrd = null; _poseOrdAt = 0; }
+  const sig = bodyContourSignature(poseResult);
+  if (sig && Number.isFinite(sig.yaw)) torsoTwistObserve(poseResult, Math.abs(sig.yaw), Date.now());
+}
+
+/* ── ...AND AT THE MOMENT THE MEASUREMENT OPENS ─────────────────────────────────────────────────────────────────────────
+   Between the gate and the reveal lie the connect, the first verified render and any self-timer: 6-15 seconds in which a
+   shopper can walk back to the phone. So the reveal looks once more: a whole body opens the fitting in the same task, as
+   before; anything else puts the guidance back over the preview and waits for the hold again. The session is already open,
+   so the wait is short (REVEAL_BODY_WAIT_MS) and ends by closing it with nothing saved. Asked only when the gate itself saw
+   the whole body (a session the gate could not judge is never held here), and a camera whose picture CHANGED SHAPE at the
+   connect (pose-aspect, §2.35) is never refused for it: some phones crop the feet out of a frame the gate had passed. */
+let _revealHoldGen = null;
+function holdRevealForBody(gen, open) {
+  const seen = _fullBodyConfirmed, video = $("webcam");
+  if (!seen || !video) { open(); return; }
+  if (_revealHoldGen === gen) return;                     // a second fire for a session already held
+  /* Up to three readings of this moment: the model last looked seconds ago, and its first answer can come from where the
+     shopper stood then - one stale reading must not hold a shopper who is standing right. */
+  /* The pose (in the middle, arms a little away) was asked for before the session; relaxing it since is not a reason to close
+     one. A body part out of the frame or covered still is. */
+  const read = (d, v) => { const r = readFullBody(d, v); return r.miss ? { ...r, miss: r.miss.filter((m) => m !== "center" && m !== "hands") } : r; };
+  let first = read(seen.detector, video);
+  for (let i = 0; i < 2 && first.miss && first.miss.length; i++) first = read(seen.detector, video);
+  if (!first.miss || first.miss.length === 0) { open(); return; }
+  _revealHoldGen = gen;
+  if (typeof traceOrient === "function") traceOrient("reveal-hold-body", { miss: first.miss.join(",") });
+  if (firstFrameGuardTimer) { clearTimeout(firstFrameGuardTimer); firstFrameGuardTimer = null; }
+  stopScanTimer();
+  $("scanOverlay").hidden = true;
+  holdFullBody({ detector: seen.detector, video, waitMs: REVEAL_BODY_WAIT_MS, read, alive: () => gen === sessionGen }).then((verdict) => {
+    if (gen !== sessionGen) return;                       // stopped during the hold
+    const reshaped = seen.aspect && _poseAspect && Math.abs(_poseAspect - seen.aspect) / seen.aspect > 0.02;
+    if (typeof traceOrient === "function") traceOrient("reveal-body", { v: verdict, miss: _presenceGateMiss, reshaped: !!reshaped });
+    if (verdict === "present" || verdict === "timeout" || (verdict === "not-full" && reshaped)) { open(); return; }
+    teardown();
+    if (typeof relaxReferenceBands === "function") relaxReferenceBands();
+    setLiveControls(false);
+    $("captureBtn").disabled = !localStream;
+    if (verdict === "not-full") showCamError(t("presenceNotFull"));
+  });
 }
 
 /* ── The overlay leaves on the verdict, not after it ─────────────────────────────
@@ -20044,9 +20440,13 @@ async function awaitBodyPresence(isBottoms) {
 const PRESENCE_OVERLAY_FADE_MS = 180;   // = #presenceOverlay.is-leaving in style.css
 let presenceOverlayHideTimer = null;
 
-function showPresenceOverlay() {
+/** @param {string} [key] the sentence to show - the mid-session watcher keeps "step back" */
+function showPresenceOverlay(key = "presencePrompt") {
   const el = $("presenceOverlay");
   if (!el) return;
+  const text = $("presenceText");
+  if (text) { text.dataset.i18n = key; text.textContent = t(key); }   // data-i18n: a language switch repaints it
+  el.classList.toggle("is-whole", key === "presenceHold");
   if (presenceOverlayHideTimer) { clearTimeout(presenceOverlayHideTimer); presenceOverlayHideTimer = null; }
   el.classList.remove("is-leaving");
   el.hidden = false;

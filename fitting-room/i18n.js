@@ -99,6 +99,7 @@ const I18N = {
   passkeyOfferText:          { he: "היכנסו עם זיהוי פנים, טביעת אצבע או נעילת המסך. הפנים והאצבע נשארים במכשיר שלכם ולא נשלחים אלינו.", en: "Sign in with your face, fingerprint or screen lock. They stay on your device and are never sent to us." },
   btnPasskeyAdd:             { he: "הפעלת Passkey", en: "Set up a passkey" },
   btnPasskeySkip:            { he: "לא עכשיו", en: "Not now" },
+  passkeyDone:               { he: "זיהינו אתכם", en: "You're in" },
   passkeySaved:              { he: "מעכשיו אפשר להיכנס בלי קוד", en: "You can sign in without a code from now on" },
   passkeyAddFailed:          { he: "ה-Passkey לא הופעל. אפשר לנסות שוב או להמשיך בלי.", en: "The passkey wasn't set up. Try again, or continue without one." },
   passkeyTryAgain:           { he: "זה לא הצליח. אפשר לנסות שוב, או לסגור את החלון ולהמשיך בלי.", en: "That didn't work. Try again, or close this window and continue without it." },
@@ -209,6 +210,16 @@ const I18N = {
      commonest miss is a shopper too close for the required landmarks (hips/knees
      cropped), and the overlay's step-back animation acts out the same instruction. */
   presencePrompt:            { he: "נא להתרחק כדי להציג גוף מלא", en: "Please step back to fit full body" },
+  /* ...and what exactly is missing (fullBodyGuidance() in app.js), read from across the room. */
+  presenceNoBody:            { he: "עמדו מול המצלמה, כך שכל הגוף בתמונה", en: "Stand in front of the camera with your whole body in view" },
+  presenceFeet:              { he: "לא רואים את כפות הרגליים. התרחקו עוד קצת, או הטו את המצלמה למטה.", en: "We can't see your feet. Step back a little, or tilt the camera down." },
+  presenceHead:              { he: "הראש חתוך. התרחקו עוד קצת, או הטו את המצלמה למעלה.", en: "Your head is cut off. Step back a little, or tilt the camera up." },
+  presenceSide:              { he: "זוזו למרכז התמונה", en: "Move to the middle of the frame" },
+  presenceCenter:            { he: "עמדו במרכז התמונה", en: "Stand in the middle of the picture" },
+  presenceHands:             { he: "הרחיקו מעט את הידיים מהגוף, כך ששתיהן ייראו", en: "Hold your arms slightly away from your body, both hands in view" },
+  presenceHidden:            { he: "חלק מהגוף מוסתר. עמדו במקום פנוי, עם הפנים למצלמה.", en: "Part of your body is hidden. Stand in a clear spot, facing the camera." },
+  presenceHold:              { he: "מצוין, הישארו במקום", en: "Great, stay right there" },
+  presenceNotFull:           { he: "לא רואים את כל הגוף בפריים. התרחקו עד שרואים אתכם מהראש ועד כפות הרגליים, ונסו שוב.", en: "Your whole body isn't in the frame. Step back until you're visible from head to feet, then try again." },
   /* The camera guide (#camGuide) - shown once per room load, between "open the camera" and
      the camera itself, and the self-timer (#timerBtn / #goCountdown). See "CAMERA GUIDE +
      SELF-TIMER" in app.js. Step 1 is the one that matters most: the render is only as

@@ -126,15 +126,15 @@ console.log("\n── §4 the room and the widget ──");
 
   /* The real room code with the device and the server stood in for. */
   const block = APP.slice(APP.indexOf('const PASSKEY_KEY = "pear_passkey";'), APP.indexOf("   EMAIL OTP VERIFICATION - inserted")).replace(/\/\* =+\s*$/, "");
-  const run = async ({ supported = true, options = 200, device = async () => ({ id: "c" }) } = {}) => {
-    const els = {}, log = [], store = {};
+  const run = async ({ supported = true, options = 200, has = true, device = async () => ({ id: "c" }) } = {}) => {
+    const els = {}, log = [], store = has ? { pear_passkey: "1" } : {};
     const el = (id) => (els[id] ||= { id, hidden: true, dataset: {}, classList: { toggle() {} }, addEventListener(_, f) { this.onclick = f; } });
-    const api = new Function("$", "brandFetch", "window", "localStorage", "t", "toast", "routeUser", "setDeviceId", "stampAuthDate", "newUuid", "getActiveLang", "console",
+    const api = new Function("$", "brandFetch", "window", "localStorage", "t", "toast", "routeUser", "setDeviceId", "stampAuthDate", "newUuid", "getActiveLang", "console", "setTimeout",
       `const OTP_IN_FLIGHT = {}; let PEAR_REAUTH_USER = null; ${block}; return { setupPasskeySignIn, signInWithPasskey, offerPasskey, ticket(v) { passkeyTicket = v; } };`)(
       el, async (url) => { log.push(url.split("/").pop()); return new Response(JSON.stringify({ ok: options === 200, options: {}, state: "s", user: { id: "u" } }), { status: options }); },
       { PearPasskey: { supported: async () => supported, ask: async (m, ready) => { await ready; return device(m); } } },
-      { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, (k) => k, () => {}, () => log.push("ROUTED"),
-      () => log.push("device"), () => log.push("stamp"), () => "uuid", () => "he", { log() {}, warn() {} });
+      { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, (k) => k, () => {}, (_, o) => log.push(o?.signedIn ? "ROUTED" : "routed silently"),
+      () => log.push("device"), () => log.push("stamp"), () => "uuid", () => "he", { log() {}, warn() {} }, (f) => { log.push(els.passkeyDone.hidden ? "?" : "animation"); setImmediate(f); });
     await api.setupPasskeySignIn();
     return { api, els, log, store };
   };
@@ -144,26 +144,57 @@ console.log("\n── §4 the room and the widget ──");
   check("§4.3 no button on a device that cannot", (await run({ supported: false })).els.passkeySignIn.hidden);
   const off = await run({ options: 503 });
   off.api.ticket("t");
+  const none = await run({ has: false });
+  none.api.ticket("t");
+  check("§4.3b no button where no passkey was ever added, and the offer after a code is still there", none.els.passkeySignIn.hidden && none.api.offerPasskey(() => {}) === true);
   check("§4.4 no button and no offer while the server has it off", off.els.passkeySignIn.hidden && off.api.offerPasskey(() => {}) === false);
   const ok = await run();
   await ok.api.signInWithPasskey();
-  check("§4.5 a passkey sign-in goes straight in", !ok.els.passkeySignIn.hidden && ok.log.join() === "login-options,login,device,stamp,ROUTED", ok.log);
+  check("§4.5 a passkey sign-in goes straight in", !ok.els.passkeySignIn.hidden && ok.log.join() === "login-options,login,device,stamp,animation,ROUTED", ok.log);
   const no = await run({ device: cancel });
   await no.api.signInWithPasskey();
   check("§4.6 a cancelled one leaves the form, with a word", !no.log.includes("ROUTED") && no.els.identityError.hidden === false && no.els["btn-passkey-signin"].disabled === false, no.log);
-  const skip = await run(); let went = 0;
+  const skip = await run({ has: false }); let went = 0;
   skip.api.ticket("t");
   check("§4.7 the offer holds the next screen...", skip.api.offerPasskey(() => went++) === true && went === 0 && skip.els.passkeyOffer.hidden === false);
   skip.els["btn-passkey-skip"].onclick(); skip.els["btn-passkey-skip"].onclick();
   check("§4.8 ...and not now goes on, once", went === 1 && skip.els.passkeyOffer.hidden && !skip.store.pear_passkey);
-  const add = await run(); let on = 0;
+  const add = await run({ has: false }); let on = 0;
   add.api.ticket("t"); add.api.offerPasskey(() => on++);
-  await add.els["btn-passkey-add"].onclick();
-  check("§4.9 adding one goes on too, and is remembered", on === 1 && add.store.pear_passkey === "1" && add.log.includes("register"), add.log);
+  await add.els["btn-passkey-add"].onclick(); await wait();
+  check("§4.9 adding one goes on too, and is remembered", on === 1 && add.store.pear_passkey === "1" && add.log.includes("register") && add.log.includes("animation") && add.els.passkeyDone.hidden, add.log);
   const bad = await run({ device: cancel }); let after = 0;
   bad.api.ticket("t"); bad.api.offerPasskey(() => after++);
   await bad.els["btn-passkey-add"].onclick(); await wait();
   check("§4.10 a cancelled add stays on the offer with both ways open", after === 0 && !bad.els.passkeyOfferError.hidden && !bad.els["btn-passkey-add"].disabled);
+}
+
+console.log("\n── §5 the measurements are asked for once a month, not once a browser ──");
+{
+  const APP = readFileSync(new URL("../fitting-room/app.js", import.meta.url), "utf8");
+  const cut = (a, b) => APP.slice(APP.indexOf(a), APP.indexOf(b, APP.indexOf(a)));
+  const DAY = 86400000, ago = (d) => new Date(Date.now() - d * DAY).toISOString();
+  const route = async (user, store = {}, opts, size = "M") => {
+    const seen = [];
+    const go = new Function("localStorage", "$", "calculateSize", "goToFitting", "showSizeForm", "currentUserSize",
+      `let PEAR_USER, PEAR_USER_ID; const updateProfileButton = () => {}, hideAllScreen1Forms = () => {}; ${cut("const PEAR_LAST_MEASUREMENTS_KEY", "/* ====")}
+       ${cut("const PEAR_CONSENT_KEY ", "/* Paint the consent lock.")} ${cut("function routeUser(user", "/* Send the current form's height")}; return { routeUser, clearTermsConsent };`)(
+      { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, () => null, async () => {},
+      (o) => seen.push(o.instant ? "room" : "logo to shirt, room"), (o) => seen.push(o?.refreshNotice ? "a month passed" : "measurements"), size);
+    if (opts?.withdrew) go.clearTermsConsent();
+    go.routeUser(user, opts);
+    await new Promise((r) => setTimeout(r, 2));
+    return seen.join();
+  };
+  const noa = (d) => ({ id: "u", height: 170, weight: 60, last_fitting_at: d == null ? null : ago(d) }), inNow = { signedIn: true };
+  check("§5.1 a new browser, measured 3 days ago: straight in, with the logo", (await route(noa(3), {}, inNow)) === "logo to shirt, room");
+  check("§5.2 a known device opens with no animation", (await route(noa(3))) === "room");
+  check("§5.3 measured 31 days ago: asked, and told why", (await route(noa(31), {}, inNow)) === "a month passed");
+  check("§5.4 this browser's own date wins", (await route(noa(0), { pear_last_measurements_date: ago(40) }, inNow)) === "a month passed");
+  check("§5.5 the account's date is where the month starts here", await (async () => { const s = {}; await route(noa(20), s); return Date.now() - Date.parse(s.pear_last_measurements_date) > 19 * DAY; })());
+  check("§5.6 no size for this item: the form, with no word of a month", (await route(noa(3), {}, inNow, null)) === "measurements");
+  check("§5.7 a consent taken back here stays taken back", (await route(noa(3), {}, { signedIn: true, withdrew: true })) === "measurements");
+  check("§5.8 never measured: the plain form", (await route({ id: "u" }, {}, inNow)) === "measurements");
 }
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");

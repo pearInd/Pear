@@ -34,8 +34,8 @@
      §6  the prompt carries the temporal-persistence directive, per category, in budget;
      §7  the overlay is bilingual and is torn down on every exit path - its exit fade
          starts in the same tick as the verdict, and a re-show during that fade wins;
-     §9  (2026-10-18, the owner's rule) go-live needs the WHOLE body, head to ankles: a pose model that sees less refuses
-         the session ("not-full"), no pose model degrades as §3 says. */
+     §9  (2026-10-18, the owner's rule) go-live needs the WHOLE body, head to feet, held 0.8s, and again at the reveal: a pose model
+         that sees less refuses the session ("not-full"), no pose model degrades as §3 says. */
 import { readFileSync } from "node:fs";
 import { CONFIG } from "../fitting-room/config.js";
 
@@ -387,7 +387,8 @@ console.log("\n── §7 THE OVERLAY: bilingual, and never left on screen ─�
   const el = {
     hidden: true,
     _c: new Set(),
-    classList: { add(c) { el._c.add(c); }, remove(c) { el._c.delete(c); }, contains(c) { return el._c.has(c); } },
+    classList: { add(c) { el._c.add(c); }, remove(c) { el._c.delete(c); }, contains(c) { return el._c.has(c); },
+      toggle(c, on) { if (on) el._c.add(c); else el._c.delete(c); } },
   };
   const ui = new Function("POSE_MIN_CONFIDENCE", "POSE_CONSECUTIVE_FRAMES", "POSE_GATE_TIMEOUT_MS",
     "POSE_SAMPLE_MS", "console", "$", "setTimeout", "clearTimeout",
@@ -512,11 +513,13 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
      thighs and the torso gate (§1) opened on both. The REAL gate runs here - awaitBodyPresence() from the extracted block,
      a scripted detector, a 400ms wait - so what is asserted is what goLive() would be told. */
   const lm = (x, y, visibility = 0.95) => ({ x, y, z: 0, visibility });
-  /* A standing shopper square-on: nose 0.2, shoulders 0.34, hips 0.62, knees 0.8, ankles 0.95 - the whole body in frame. */
+  /* A standing shopper square-on: nose 0.2, shoulders 0.34, hips 0.62, knees 0.8, ankles 0.92, toes 0.96 - the whole body in frame. */
   const standing = () => {
     const p = Array.from({ length: 33 }, () => lm(0.5, 0.5));
     p[0] = lm(0.5, 0.2); p[11] = lm(0.62, 0.34); p[12] = lm(0.38, 0.34); p[23] = lm(0.58, 0.62); p[24] = lm(0.42, 0.62);
-    p[25] = lm(0.58, 0.8); p[26] = lm(0.42, 0.8); p[27] = lm(0.58, 0.95); p[28] = lm(0.42, 0.95);
+    p[25] = lm(0.58, 0.8); p[26] = lm(0.42, 0.8); p[27] = lm(0.58, 0.92); p[28] = lm(0.42, 0.92);
+    p[29] = lm(0.58, 0.94, 0.55); p[30] = lm(0.42, 0.94, 0.55); p[31] = lm(0.6, 0.96); p[32] = lm(0.4, 0.96);
+    p[13] = lm(0.64, 0.48); p[14] = lm(0.36, 0.48); p[15] = lm(0.65, 0.6); p[16] = lm(0.35, 0.6); p[19] = lm(0.65, 0.64); p[20] = lm(0.35, 0.64);
     return p;
   };
   /* The reported framing: the frame ends at the thighs - knees and ankles are predicted BELOW the image (y > 1), as
@@ -528,8 +531,14 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
   };
   const headCut = () => { const p = standing(); p[0] = lm(0.5, -0.03, 0.9); return p; };
 
-  const run = async ({ frames, search = "", face = null, timer = null }) => {
-    const video = { videoWidth: 640, videoHeight: 360 };
+  /* The waits, shortened: 45s of guidance -> 700ms, the 0.8s hold kept (its own check below), the reveal's 8s -> 500ms. */
+  const quick = (src) => src.replace("FULL_BODY_WAIT_MS = 45_000", "FULL_BODY_WAIT_MS = 1500")
+    .replace("REVEAL_BODY_WAIT_MS = 8_000", "REVEAL_BODY_WAIT_MS = 1200");
+  const run = async ({ frames, search = "", face = null, timer = null, rects = 1 }) => {
+    const shows = [];
+    const node = { hidden: true, dataset: {}, classList: { add() {}, remove() {}, toggle() {} } };
+    const text = { dataset: {}, set textContent(v) { shows.push(v); } };
+    const video = { videoWidth: 640, videoHeight: 360, getClientRects: () => ({ length: typeof rects === "function" ? rects() : rects }) };
     const detector = frames === null ? null : { detectForVideo: () => ({ landmarks: [frames()], worldLandmarks: [frames()] }), close() {} };
     const sandbox = {
       POSE_MIN_CONFIDENCE: CONFIG.POSE_MIN_CONFIDENCE, POSE_CONSECUTIVE_FRAMES: CONFIG.POSE_CONSECUTIVE_FRAMES,
@@ -537,17 +546,19 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
       POSE_MODEL_URL: "https://cdn.test/pose.task", POSE_WASM_BASE: "https://cdn.test/wasm",
       console: { warn() {}, log() {}, error() {} }, _testDetector: detector,
       FaceDetector: face === null ? undefined : class { async detect() { return face ? [{}] : []; } },
-      location: { search, href: "https://x.test/" + search }, $: (id) => (id === "webcam" ? video : null),
-      _liveTimerPlan: timer,
+      location: { search, href: "https://x.test/" + search }, $: (id) => ({ webcam: video, presenceOverlay: node, presenceText: text }[id] || { hidden: true }),
+      _liveTimerPlan: timer, t: (k) => k, sessionGen: 1, firstFrameGuardTimer: null, stopScanTimer() {}, localStream: {},
+      calls: [], teardown() { sandbox.calls.push("teardown"); }, setLiveControls(v) { sandbox.calls.push("controls:" + v); },
+      showCamError(m) { sandbox.calls.push("error:" + m); },
     };
     const g = new Function(...Object.keys(sandbox),
-      code + "\nreturn { awaitBodyPresence, fullBodyMiss, miss: () => _presenceGateMiss };")(...Object.values(sandbox));
+      quick(code) + "\nreturn { awaitBodyPresence, fullBodyMiss, fullBodyGuidance, makeFullBodyHold, holdRevealForBody, miss: () => _presenceGateMiss };")(...Object.values(sandbox));
     const t0 = Date.now();
     const v = await g.awaitBodyPresence(false);
-    return { v, miss: g.miss(), ms: Date.now() - t0, g };
+    return { v, miss: g.miss(), ms: Date.now() - t0, g, shows, calls: sandbox.calls };
   };
 
-  const ON = "?full_body=1";
+  const ON = "";
   const ok = await run({ frames: standing, search: ON });
   check("§9.1 the whole body in frame opens the gate", ok.v === "present", JSON.stringify(ok));
   const cut = await run({ frames: cutAtThighs, search: ON });
@@ -557,31 +568,133 @@ console.log("\n── §9 THE WHOLE BODY BEFORE THE MEASUREMENT - head to ankles
   check("§9.3 a head cut off at the top is refused as well", head.v === "not-full" && head.miss === "head", JSON.stringify(head));
   check("§9.4 for a BOTTOM too - the rule is the whole body, whatever the garment",
     (await (async () => { const r = await run({ frames: cutAtThighs, search: ON }); return r.v; })()) === "not-full");
-  const old = await run({ frames: cutAtThighs });
-  check("§9.5 OFF BY DEFAULT (the owner, the same evening: \"put the back/front back as it was\"): without ?full_body=1 the torso gate opens on the same framing",
-    old.v === "present" && (await run({ frames: cutAtThighs, search: "?full_body=0" })).v === "present", JSON.stringify(old));
+  const old = await run({ frames: cutAtThighs, search: "?full_body=0" });
+  check("§9.5 ON BY DEFAULT since 2026-12-30; ?full_body=0 is the torso gate, which opens on the same framing",
+    old.v === "present", JSON.stringify(old.v));
   const noModelFace = await run({ frames: null, face: true, search: ON });
   check("§9.6 no pose model at all: a face cannot show the legs, so the gate cannot judge and proceeds (§2.5)",
     noModelFace.v === "skipped", JSON.stringify(noModelFace));
   const broken = await run({ frames: () => { throw new Error("gpu lost"); }, search: ON });
   check("§9.7 a pose model that never answers is waited out, then proceeds - never a refusal on no evidence",
     broken.v === "timeout", JSON.stringify(broken));
-  const timed = await run({ frames: cutAtThighs, timer: { seconds: 0.3 }, search: ON });
-  check("§9.8 a self-timer's seconds are added to the wait - they are spent walking back",
-    timed.v === "not-full" && timed.ms >= 650, JSON.stringify({ v: timed.v, ms: timed.ms }));
-  const fm = ok.g.fullBodyMiss;
+  /* The hold: 0.8s without a break, and a break starts it over. */
+  check("§9.8 it opens only after the whole body HELD for 0.8s", ok.ms >= 800 && ok.ms < 1200, String(ok.ms));
+  const h = ok.g.makeFullBodyHold();
+  const seq = [[true, 0], [true, 300], [true, 600], [false, 700], [true, 800], [true, 1100], [true, 1400], [true, 1599], [true, 1600]].map(([o, at]) => h.feed(o, at));
+  check("§9.8b ...and leaving the frame resets it - the 600ms before the break do not count", seq.slice(0, 8).every((v) => v === false) && seq[8] === true, seq.join());
+  let k = 0;
+  const steps = await run({ frames: () => (++k <= 20 ? cutAtThighs() : standing()) });
+  check("§9.8c the shopper who steps back is told to, then that they can stay, then it opens",
+    steps.v === "present" && steps.shows.join() === "presencePrompt,presenceHold", JSON.stringify({ v: steps.v, s: steps.shows }));
+  check("§9.8d already in frame at the press: no guidance at all", ok.shows.length === 0, ok.shows.join());
+  const left = await run({ frames: cutAtThighs, rects: 0 });
+  check("§9.8e a room left while it waits opens nothing behind the shopper", left.v === "aborted", left.v);
+  const fm = (p) => ok.g.fullBodyMiss(p, 640 / 360);
   check("§9.9 fullBodyMiss: in-frame AND visible - a joint inside the image at low visibility, or visible at the edge, is missing",
     fm(standing()).length === 0 &&
-    fm((() => { const p = standing(); p[27] = lm(0.58, 0.95, 0.2); return p; })()).join() === "ankles" &&
+    fm((() => { const p = standing(); p[27] = lm(0.58, 0.92, 0.2); return p; })()).join() === "ankles" &&
     fm((() => { const p = standing(); p[28] = lm(0.42, 0.999); return p; })()).join() === "ankles" &&
     fm([]).length === 5 && fm(null).length === 5);
+
+  const edit = (fn) => { const p = standing(); fn(p); return p; };
+  check("§9.9b the toes at the frame's edge are cut feet, even with both ankles in view (measured: y 0.98-1.00 at visibility 0.97)",
+    fm(edit((p) => { p[31] = lm(0.6, 0.995); })).join() === "feet");
+  check("§9.9c a heel the model reads at 0.55 or less in plain sight does not hold the shopper back - its position decides",
+    fm(edit((p) => { p[29] = lm(0.58, 0.94, 0.2); })).length === 0);
+  check("§9.9d the top of the head: a nose in frame with the crown above it is a cut-off head",
+    fm(edit((p) => { p[0] = lm(0.5, 0.05); p[11] = lm(0.62, 0.17); p[12] = lm(0.38, 0.17); })).join() === "head" &&
+    fm(edit((p) => { p[0] = lm(0.5, 0.10); p[11] = lm(0.62, 0.22); p[12] = lm(0.38, 0.22); })).length === 0);
+  const say = (p) => ok.g.fullBodyGuidance(p, fm(p));
+  check("§9.9e the words name what is missing: feet, head, side, too close, nobody",
+    say(edit((p) => { p[31] = lm(0.6, 0.995); })) === "presenceFeet" && say(headCut()) === "presenceHead" &&
+    say(edit((p) => { p[11] = lm(1.02, 0.34); })) === "presenceSide" && say(cutAtThighs()) === "presencePrompt" &&
+    ok.g.fullBodyGuidance(null, []) === "presenceNoBody");
+  check("§9.9f every sentence exists in Hebrew and English",
+    ["presenceNoBody", "presenceFeet", "presenceHead", "presenceSide", "presenceHidden", "presenceCenter", "presenceHands", "presenceHold", "presenceNotFull"].every((key) =>
+      new RegExp(key + ':\\s*\\{ he: "[^"]*[\u0590-\u05FF][^"]*", en: "[A-Z][^"]+" \\}').test(I18N)) && /id="presenceText"/.test(HTML));
+
+  /* BEHIND A WALL (2026-12-31): each row is a real frame through the room's lite model - the shoulder line, how far each elbow
+     sits outside its shoulder (torso heights), the elbows' visibility. Every joint is inside the frame and "visible". */
+  const shaped = ([w, elL, elR, vL, vR]) => edit((p) => {
+    const k = 0.28 * 360 / 640, L = 0.5 + w * k / 2, R = 0.5 - w * k / 2;
+    p[11] = lm(L, 0.34, 0.99); p[12] = lm(R, 0.34, 0.99); p[13] = lm(L + elL * k, 0.48, vL); p[14] = lm(R - elR * k, 0.48, vR);
+  });
+  const covered = [[.54, -.04, .09, .98, .92], [.26, -.23, .12, .98, .80], [.57, -.10, .11, .97, .88], [.50, -.09, .14, .91, .84],
+    [.51, -.08, .08, .87, .81], [.44, -.08, .07, .86, .78], [.58, .05, .01, .96, .62], [.61, .03, .07, .87, .71], [.55, -.05, .14, .85, .77]];
+  const clear = [[.71, .11, .14, .97, .94], [.60, .03, .10, .98, .91], [.61, .01, .10, .98, .90], [.65, .01, .14, .94, .86], [.64, .10, .13, .96, .97],
+    [.62, .02, .08, .98, .93]];
+  check("§9.17 a body partly behind a wall is not a whole body, though every joint is in frame and 'visible'",
+    covered.every((c) => fm(shaped(c)).includes("hidden") && say(shaped(c)) === "presenceHidden"), covered.map((c) => fm(shaped(c)).join() || "PASSED").join(" "));
+  check("§9.17b ...and the same people in the clear are not called hidden", clear.every((c) => !fm(shaped(c)).includes("hidden")), clear.map((c) => fm(shaped(c)).join()).join(" "));
+  const behind = await run({ frames: () => shaped(covered[2]) });
+  check("§9.17c the gate never opens on it", behind.v === "not-full" && behind.miss === "hidden" && behind.shows.join() === "presenceHidden", JSON.stringify([behind.v, behind.miss, behind.shows]));
+  check("§9.17d a hand cut by the side of the frame is not a whole body either",
+    fm(edit((p) => { p[15] = lm(0.97, 0.4); p[19] = lm(1.01, 0.4); })).join() === "arms");
+  /* THE HANDS, THE MIDDLE, ONE SPOT (2026-12-31, "in one of the pictures the hand is cut"). Rows are real frames the rule above
+     opened on: shoulders, elbows outside, wrists outside the hips, the wrists' visibility. */
+  const armed = ([w, elL, elR, whL, whR, vL, vR]) => { const p = shaped([w, elL, elR, 0.93, 0.9]), k = 0.28 * 360 / 640;
+    p[15] = lm(p[23].x + whL * k, 0.6, vL); p[16] = lm(p[24].x - whR * k, 0.6, vR); return p; };
+  const atWall = [[.64, .01, .16, .32, .37, .86, .80], [.65, .01, .13, .28, .30, .87, .81], [.61, .02, .08, .20, .23, .94, .91],
+    [.60, .03, .10, .19, .24, .96, .90], [.61, .01, .10, .22, .23, .96, .90], [.61, -.03, .11, .20, .24, .95, .89]];
+  const free = [[.71, .10, .14, .30, .37, .93, .91], [.71, .10, .13, .29, .35, .93, .91],
+    [.65, .10, .13, .33, .34, .88, .94], [.64, .09, .13, .32, .32, .90, .94]];
+  check("§9.18 a hand already at the wall is not a whole body (the reported picture is the first row)",
+    atWall.every((c) => fm(armed(c)).join() === "hands" && say(armed(c)) === "presenceHands"), atWall.map((c) => fm(armed(c)).join() || "PASSED").join(" "));
+  check("§9.18b ...and both arms in the clear pass", free.every((c) => fm(armed(c)).length === 0), free.map((c) => fm(armed(c)).join()).join(" "));
+  check("§9.18c a wrist the model doubts is a hand not seen", fm(armed([.65, .10, .13, .33, .34, .9, .7])).join() === "hands");
+  const moved = (dx, z = 1) => standing().map((q) => ({ ...q, x: 0.5 + (q.x - 0.5) * z + dx, y: 0.6 + (q.y - 0.6) * z }));
+  check("§9.18d away from the middle is told to come back to it",
+    fm(moved(0.14)).join() === "center" && say(moved(0.14)) === "presenceCenter" && fm(moved(0.10)).length === 0);
+  check("§9.18e the hand needs room past the model's last point on it",
+    ok.g.fullBodyMiss(edit((p) => { p[19] = lm(0.95, 0.6); }), 9 / 16).includes("arms") &&   // a phone held upright: 6% a side
+    !ok.g.fullBodyMiss(edit((p) => { p[19] = lm(0.9, 0.6); }), 9 / 16).includes("arms"));
+  const w0 = Date.now(); const walking = await run({ frames: () => moved(0.1 * Math.sin((Date.now() - w0) / 150)) });
+  check("§9.19 the gate never opens on a shopper still moving, though every frame shows the whole body", walking.v === "not-full", walking.v);
+  const s0 = Date.now(); const closer = await run({ frames: () => (Date.now() - s0 < 500 ? moved(0) : moved(0, 0.85)) });
+  check("§9.19b ...a step back during the hold starts it over", closer.v === "present" && closer.ms >= 1300, JSON.stringify([closer.v, closer.ms]));
+  const s1 = Date.now(); const sway = await run({ frames: () => moved(0.008 * Math.sin((Date.now() - s1) / 60)) });
+  check("§9.19c ...and breathing or swaying does not", sway.v === "present" && sway.ms < 1200, JSON.stringify([sway.v, sway.ms]));
+
+  check("§9.17e knees and ankles the model doubts (behind a box: 0.42-0.6) are not seen",
+    fm(edit((p) => { p[27] = lm(0.58, 0.92, 0.56); p[28] = lm(0.42, 0.92, 0.54); })).join() === "ankles");
+
+  /* The reveal asks once more. */
+  const reveal = async (after) => {
+    let phase = standing;
+    const r = await run({ frames: () => phase() });
+    const opened = []; const t0 = Date.now();
+    phase = after;
+    r.g.holdRevealForBody(1, () => opened.push(Date.now() - t0));
+    const sync = opened.length;
+    r.g.holdRevealForBody(1, () => opened.push("second"));
+    return { r, opened, sync, set: (f) => { phase = f; } };
+  };
+  const still = await reveal(standing);
+  check("§9.13 the reveal on a whole body opens in the same task - nothing is delayed", still.sync === 1);
+  const back = await reveal(cutAtThighs);
+  await new Promise((r) => setTimeout(r, 200)); const early = back.opened.length; back.set(standing);
+  await new Promise((r) => setTimeout(r, 1100));
+  const drift = await reveal(() => moved(0.14));
+  const relaxed = await reveal(() => armed(atWall[0])), gone = await reveal(() => shaped(covered[2]));
+  check("§9.13b a drift off the middle or relaxed arms since the gate do not hold the reveal; a covered body does",
+    drift.sync === 1 && relaxed.sync === 1 && gone.sync === 0);
+  check("§9.14 a shopper who walked up to the phone during the loading: held, guided, opened once after a new hold",
+    back.sync === 0 && early === 0 && back.opened.length === 1 && back.opened[0] >= 900 && back.r.shows.includes("presencePrompt"),
+    JSON.stringify(back.opened));
+  const never = await reveal(cutAtThighs);
+  await new Promise((r) => setTimeout(r, 1500));
+  check("§9.15 ...and one who never comes back: the session closes, unsaved, with the reason",
+    never.opened.length === 0 && never.r.calls.join() === "teardown,controls:false,error:presenceNotFull", never.r.calls.join());
+  const torso = await run({ frames: standing, search: "?full_body=0" }); let direct = 0;
+  torso.g.holdRevealForBody(1, () => direct++);
+  check("§9.16 a session the gate did not judge is never held at the reveal", direct === 1);
 
   /* goLive(): a refusal opens nothing and bills nothing - it returns before the garment pre-load, the token, the connect. */
   const live = extract("async function goLive()", "\nfunction stopLive()");
   const refuse = live.indexOf('if (presence === "not-full")');
   check("§9.10 goLive() refuses on not-full, tells the shopper how to stand, and returns before anything is minted",
     refuse > live.indexOf("awaitBodyPresence(") && refuse < live.indexOf("await connectRealtime();") &&
-    /if \(presence === "not-full"\) \{[\s\S]{0,500}?showCamError\("לא רואים את כל הגוף[\s\S]{0,700}?return;/.test(live),
+    /if \(presence === "not-full"\) \{[\s\S]{0,500}?showCamError\(t\("presenceNotFull"\)\)[\s\S]{0,700}?return;/.test(live),
     live.slice(refuse, refuse + 300));
   check("§9.11 ...and the TEST record carries what was missing, posted with the refusal (no session will end to post it)",
     /traceOrient\("gate", \{ v: presence[\s\S]{0,160}?miss: _presenceGateMiss/.test(live) &&

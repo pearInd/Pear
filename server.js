@@ -83,7 +83,7 @@ const brands = createBrandService({ getClient: () => supabase });
 
 /* Shopper passkeys, beside the e-mailed code. Off (503, no button in the room) until supabase_setup_v24.sql runs. */
 const passkeys = createPasskeyService({
-  getClient: () => supabase, findUserByEmail, publicUser, mayEmbed: brands.mayEmbed,
+  getClient: () => supabase, findUserByEmail, publicUser: userWithLastFitting, mayEmbed: brands.mayEmbed,
 });
 
 /* ── Express setup ───────────────────────────────────────────────────────── */
@@ -595,6 +595,19 @@ function publicUser(u) {
   };
 }
 
+/* The profile, with the date of the shopper's last fitting anywhere (the newest `sessions` row filed under them).
+   A browser that has not seen them before has no date of its own and used to ask for the measurements again as if a
+   month had passed. No answer from the table = no date, and the room asks as it did. */
+async function userWithLastFitting(u) {
+  let at = null;
+  try {
+    const { data } = await supabase.from("sessions").select("created_at").eq("user_id", u.id)
+      .order("created_at", { ascending: false }).limit(1);
+    at = data?.[0]?.created_at || null;
+  } catch (err) { console.warn("[users] last fitting unknown:", err?.message); }
+  return { ...publicUser(u), last_fitting_at: at };
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    EMAIL OTP VERIFICATION - first-time visitors (no remembered device_id) must
    verify their email with a 6-digit code before their user row is created.
@@ -754,7 +767,7 @@ async function createUser(req, res) {
       console.log(`[users] name+email match → auto-login user ${row.id}, relinked device "${deviceId}"`);
       return {
         status: 200,
-        body: { ok: true, user: publicUser({ ...row, device_id: deviceId }), existed: true, matched: "email" },
+        body: { ok: true, user: await userWithLastFitting(row), existed: true, matched: "email" },
       };
     }
     console.warn(`[users] email already registered to a different name → blocked`);
@@ -806,7 +819,7 @@ async function getUserByDevice(req, res) {
   try {
     const user = await findUserByDeviceId(deviceId);
     if (!user) return res.status(404).json({ ok: false, error: "not_found" });
-    res.json({ ok: true, user: publicUser(user) });
+    res.json({ ok: true, user: await userWithLastFitting(user) });
   } catch (err) {
     console.error("[users] lookup failed:", err?.message);
     res.status(500).json({ ok: false, error: err?.message });
@@ -890,7 +903,7 @@ async function relinkUserDevice(req, res) {
     if (error) throw new Error(error.message);
 
     console.log(`[users] relinked device "${deviceId}" to user ${user.id} (${email})`);
-    res.json({ id: user.id, name: user.name, email: user.email, height: user.height, weight: user.weight });
+    res.json(await userWithLastFitting(user));
   } catch (err) {
     console.error("[users] relink failed:", err?.message);
     res.status(500).json({ ok: false, error: err?.message });
