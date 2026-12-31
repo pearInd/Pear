@@ -2,7 +2,7 @@
 /* =============================================================================
    PEAR · How accurate is "estimate from a photo"? Before vs after, on real photos.
    -----------------------------------------------------------------------------
-   node scripts/eval-body-estimate.mjs <folder> [--before-ref=origin/main] [--samples=3]
+   node scripts/eval-body-estimate.mjs <folder> [--before-ref=origin/main]
 
    <folder> holds the photos and a labels.csv:  file,height,weight,gender
      me-front.jpg,178,74,men
@@ -42,7 +42,6 @@ const versions = {
   before: await import(beforePath),
   after: await import(path.join(REPO, "lib", "body-estimate.js")),
 };
-const samples = Number(opt("samples", "0")) || undefined;
 
 const mime = (f) => (/\.png$/i.test(f) ? "image/png" : /\.webp$/i.test(f) ? "image/webp" : "image/jpeg");
 const results = { before: [], after: [] };
@@ -51,8 +50,8 @@ try {
     const image = { mimeType: mime(row.file), base64: readFileSync(path.join(folder, row.file)).toString("base64") };
     for (const [name, mod] of Object.entries(versions)) {
       const base = { image, height: null, weight: null, chest: null, waist: null, legs: null, gender: row.gender };
-      const alone = await mod.estimateBodyFromPhoto(base, KEY, fetch, samples ? { samples } : undefined);
-      const typed = await mod.estimateBodyFromPhoto({ ...base, height: row.height }, KEY, fetch, samples ? { samples } : undefined);
+      const alone = await mod.estimateBodyFromPhoto(base, KEY);
+      const typed = await mod.estimateBodyFromPhoto({ ...base, height: row.height }, KEY);
       results[name].push({ row, alone, typed });
       console.log(`${name.padEnd(6)} ${row.file.padEnd(28)} real ${row.height}cm ${row.weight}kg | photo alone: ${
         alone.ok ? `${alone.height}cm ${alone.weight}kg` : alone.reason} | height typed: ${typed.ok ? `${typed.weight}kg` : typed.reason}`);

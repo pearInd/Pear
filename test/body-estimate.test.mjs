@@ -14,7 +14,7 @@
 
 import { readFileSync } from "node:fs";
 import {
-  sanitizeBodyEstimateRequest, normalizeBodyEstimate, ESTIMATE_BOUNDS, estimateBodyFromPhoto, combineReadings, MIN_CONFIDENCE,
+  sanitizeBodyEstimateRequest, normalizeBodyEstimate, ESTIMATE_BOUNDS, estimateBodyFromPhoto, MIN_CONFIDENCE,
 } from "../lib/body-estimate.js";
 
 let fails = 0;
@@ -82,22 +82,6 @@ console.log("\n── §2 the answer ──");
     normalizeBodyEstimate({ ...good, full_body_visible: false }, { height: 170 }).ok === true);
 }
 
-console.log("\n── §2b several readings → one ──");
-{
-  const R = (h, bmi, conf = 0.8, extra = {}) => ({ person_visible: true, full_body_visible: true, height_cm: h, bmi, confidence: conf, ...extra });
-  const c = combineReadings([R(170, 22), R(178, 24), R(174, 30)]);
-  check("§2b.1 each number is the median of the readings", c.height_cm === 174 && c.bmi === 24, c);
-  check("§2b.2 the weight comes from the median build at the final height", Math.round(c.weight_kg) === Math.round(24 * 1.74 * 1.74), c.weight_kg);
-  check("§2b.3 readings that disagree on build lower the confidence", Math.abs(c.confidence - 0.64) < 1e-9, c.confidence);
-  const k = combineReadings([R(160, 22), R(165, 22), R(190, 22)], { height: 180 });
-  check("§2b.4 a known height is the height every build is weighed at", k.height_cm === 180 && Math.round(k.weight_kg) === Math.round(22 * 1.8 * 1.8), k);
-  check("§2b.5 ...and spread heights cost nothing when the height is typed", k.confidence === 0.8, k.confidence);
-  const nb = combineReadings([{ person_visible: true, height_cm: 180, weight_kg: 81, confidence: 0.7 }, { person_visible: true, height_cm: 180, weight_kg: 81, confidence: 0.7 }]);
-  check("§2b.6 a reading with no bmi is weighed by the bmi its own weight implies", Math.round(nb.weight_kg) === 81, nb);
-  check("§2b.7 the person flag is a majority", combineReadings([R(170, 22), { person_visible: false }, { person_visible: false }]).person_visible === false);
-  check("§2b.8 one reading passes through unchanged", combineReadings([R(170, 22)]).bmi === 22);
-}
-
 console.log("\n── §3 the call ──");
 {
   const req = sanitizeBodyEstimateRequest({ image: IMG, height: 182, waist: 80, gender: "women" });
@@ -127,26 +111,13 @@ console.log("\n── §3 the call ──");
   check("§3.9 the photo is sent inline, as its own type", sent?.contents?.[0]?.parts?.[1]?.inline_data?.mime_type === "image/jpeg");
   check("§3.10 deterministic", sent?.generationConfig?.temperature === 0);
 
-  const bodies = [], urls = [];
-  const multi = await estimateBodyFromPhoto(req, "k", async (url, init) => {
-    urls.push(url); bodies.push(JSON.parse(init.body));
+  const urls = [];
+  const built = await estimateBodyFromPhoto(req, "k", async (url) => {
+    urls.push(url);
     return reply({ person_visible: true, full_body_visible: true, height_cm: 182, bmi: 23, weight_kg: 76, confidence: 0.7 })();
-  }, { samples: 3 });
-  const methods = new Set(bodies.map((b) => (b.contents[0].parts[0].text.match(/METHOD: [^\n]*/) || [""])[0]));
-  check("§3.11 three readings, each told a different way to work", bodies.length === 3 && methods.size === 3 && !methods.has(""), [...methods]);
-  check("§3.12 every reading is deterministic and thinks a little first",
-    bodies.every((b) => b.generationConfig.temperature === 0 && b.generationConfig.thinkingConfig?.thinkingLevel === "low"));
-  check("§3.13 the weight is the build at the typed height", multi.ok && multi.weight === Math.round((23 + 76 / (1.82 * 1.82)) / 2 * 1.82 * 1.82), multi);
-
-  const tried = [];
-  const fb = await estimateBodyFromPhoto(req, "k", async (url) => {
-    tried.push(url);
-    if (!/3\.1-flash-lite/.test(url)) return { ok: false, status: 404, json: async () => ({}) };
-    return reply({ person_visible: true, height_cm: 182, weight_kg: 70, confidence: 0.7 })();
-  }, { samples: 3 });
-  check("§3.14 the stronger model unavailable → the old model answers, once", fb.ok && fb.weight === 70 && tried.filter((u) => /3\.1-flash-lite/.test(u)).length === 1, { fb, n: tried.length });
-  const both = await estimateBodyFromPhoto(req, "k", async () => ({ ok: false, status: 429, json: async () => ({}) }), { samples: 3 });
-  check("§3.15 both throttled → rate_limited", both.reason === "rate_limited", both);
+  });
+  check("§3.11 a typed height costs one call, on the cheap model", urls.length === 1 && /models\/gemini-3\.1-flash-lite:/.test(urls[0]), urls);
+  check("§3.12 the weight is the build at the typed height", built.ok && built.weight === Math.round((23 + 76 / (1.82 * 1.82)) / 2 * 1.82 * 1.82), built);
 }
 
 console.log("\n── §4 the room ──");
