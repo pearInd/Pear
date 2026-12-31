@@ -1936,6 +1936,7 @@ one colour or a colour that never stops. On the real PEAK photos: 0.905 front / 
 0.920, 0.895). TEST records' `ctx.ref` carry `hem: "photo" | "box"`. `garment-box` §6h.
 
 ### 7.11 The whole body before the measurement (2026-10-18, the owner's rule) - OFF BY DEFAULT the same evening
+**On for everyone again since 2026-12-30, with the baseline taught only by the confirming hold: §7.42.** What follows is the first cut.
 **Turned off by default** after the sessions that followed it (u23 and two at 21:00): "the back/front got ruined - put it back
 as it was, keep the shirt as now". The orientation code was the "amazing" session's (cc37cb9) throughout; the full-body gate was
 the one change in the path that feeds it - the owner stood twice as far (a smaller body for the lite model) and the gate taught
@@ -2656,6 +2657,48 @@ the chest at 41-65 degrees in every clip read (11-07 x3, 10-18 c06-c08; c07 drew
   fixed above), PEAK held to ~70 degrees at a low lag (0.91s); n5 (mw6yo1ab) was degraded (camera 9 fps, readings 450ms apart
   jumping from 49 degrees to the side, the engine's control channel closed before the FRONT) and its BACK went out on the side
   reading, where the old rule fires too. A clean PEAK session after the Worker deploy is the check.
+
+### 7.42 The measurement starts only on a whole body, held (2026-12-30) - NOT YET MEASURED ON THE ENGINE
+The owner: "it starts too early - it should start only when the whole body is inside the frame."
+- **What started it before:** a top asked for shoulders + hips, a bottom for hips + knees, at visibility 0.78, in 4 readings ~120ms apart
+  (~0.5s) - with no check that the points were INSIDE the frame, none on head or feet; after 12s it started anyway; a self-timer counted from
+  the press; nothing looked again at the reveal, 6-15s later.
+- **Now (`awaitBodyPresence()` -> `holdFullBody()`, app.js; `?full_body=0` is the old gate):** nose, shoulders, hips, knees, ankles at
+  visibility 0.5+ (shoulders/hips still pass the 0.78 torso rule), heels and toes by position, and an estimated top of the head
+  (`HEAD_CROWN_RATIO`), all at least 2% inside the frame (the crown: inside it), for `FULL_BODY_HOLD_MS` (800) and 4+ readings; any miss restarts
+  the hold. Position decides, not visibility: on one photo cropped step by step, cut-off toes read y 1.00 at visibility 0.97.
+- **The words** (`fullBodyGuidance()`, i18n he/en): nobody / feet / head / side / step back / "stand still". 45s without a whole body: no
+  session, nothing billed, the button comes back. No pose model: the gate degrades as before (§2.5).
+- **A self-timer's numbers start after the gate**, and **the reveal looks once more** (`holdRevealForBody()`): whole -> opens in the same
+  task; otherwise the guidance again for up to 8s, then the session closes unsaved. A camera whose picture changed shape at the connect
+  (§2.35) is not refused for it. The 8s window, the prompt, the reference, the engine and the Worker are untouched.
+- **Why §7.11 was turned off, and what is different:** the shoulder baseline was taught while the shopper walked back. Now only the hold
+  teaches it, from a fresh state (`teachSquareOnBaseline()`). **The other half of that advice is open:** a turn at full-body distance has not
+  been measured on the real engine - do it (§7.1) before this goes to main; ruined turns: `?full_body=0`, then revert the default.
+- **Nothing in front of the body either (2026-12-31, the owner, on a frame with a wall over a woman's side: "only when you really, really
+  see the whole body").** The model places a covered shoulder at the wall's edge at visibility 0.99, so `bodyIsClear()` reads the shape, in
+  torso heights: shoulders 0.57+ apart facing the lens (clear 0.60-0.71, covered 0.57 and falling), no elbow more than 0.03 inside its shoulder,
+  elbows at 0.8+; elbows, wrists and fingers inside the frame; knees and ankles at 0.65 (was 0.5). Three clips of two people stepping back, the real
+  room and pose model: behind the wall it never opens (45s), in the clear it does; the owner's 11-25 recording still opens, one back and one
+  front swap. **Limits:** a chair before one leg or something over the middle of the body can pass; a shopper with shoulders under 0.57 of
+  their torso would be refused (three people measured, none did) - lower `CLEAR_SHOULDERS_MIN` on the first such report. `§9.17`.
+- **Both hands, in the middle, standing still (2026-12-31, the owner: "in one of the pictures the hand is cut").** The clips had opened on a
+  person mid-step with a hand at the wall. Half a covered hand moves nothing the model reports (a wall slid over four frames: it shows only from ~0.15
+  of a torso), so `handsAreClear()` asks for arms a little away from the body (elbow 0.06+ outside its shoulder, wrist 0.2+ outside its hip, wrists
+  at 0.8+), the body within 12% of the picture's middle, room for the hand past the model's last point (`HAND_REACH`), and a hold on ONE spot
+  (`sameSpot()`: 0.15 of a torso, 8% of its size). The reveal's second look does not ask for the middle or the arms again. Finding the wall's edge in the
+  pixels was tried and dropped: frames and doors behind the owner read the same. **Cost:** arms tight to the sides or hands in pockets are
+  asked to move away and nothing starts until they do. `§9.18`, `§9.19`.
+- **White on white (2026-12-31, the owner: "it should work well even with a white background and white clothes").** No free clip of one
+  was found, so four levels were painted over the recorded clips (walls and clothes repainted, head and hands kept). With 10 levels of 255
+  between cloth and wall the points drift and the turn's shoulder order flips in 8 of 99 readings; with 5 the knees land 0.4 of a torso away or nobody is
+  found, and the gate never opens. WHITE ON WHITE (`settlePoseContrast()`, app.js): when 6 of 12 spots down the body are within 24 levels of the
+  background beside them (recorded clips: 0-5; white: 6-12), or nobody is found in 8 readings, the model reads a copy with its local contrast raised
+  (CLAHE, 360 rows, 6 tiles, clip 8), through the turn as well. Decided in the go-live gate only; everyone else's picture is the camera's own. Flips 8 -> 2
+  and 10 -> 1. **5 tiles with clip 16 looked as good standing still and ruined the turn** (13 flips) - measure a new setting on the turn too.
+  `?pose_contrast=0` is off; a TEST record logs `pose-contrast`; `pose-contrast` test. **Limits:** at 5 levels a man with his arms near
+  his body was still refused for 45s; in the room run two white turns of eight sent the back again as the shopper came to rest (one corrected itself at once). Not seen on a real white room.
+- `body-presence-gate` §9, `live-timer`, `torso-twist` §4.3c. A clip cut at the feet (the rig's u20/u21/u22/vneck/yellow) needs `full_body=0`.
 
 ---
 

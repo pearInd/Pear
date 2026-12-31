@@ -384,9 +384,8 @@ export const CONFIG = Object.freeze({
   /* PROCEEDS on expiry when nothing could judge the frame - a detector that cannot see the
      shopper must not veto a session they explicitly asked for. ONE EXCEPTION since
      2026-10-18 (the owner's rule, awaitBodyPresence's full-body gate): a pose model that
-     answered and never saw the whole body, head to ankles, REFUSES - nothing is billed and
-     the shopper is told to step back. Sized to cover "walk back to where you were
-     standing"; a self-timer's seconds are added to it. */
+     answered and never saw the whole body, head to feet, REFUSES after FULL_BODY_WAIT_MS
+     (app.js) - nothing is billed and the shopper is told to step back. */
   POSE_GATE_TIMEOUT_MS:    12000,
   /* MediaPipe Tasks Vision, pinned. PRELOADED during Screen 2 (see preloadPoseDetector)
      rather than fetched at go-live: this is a multi-MB WASM runtime, and putting that

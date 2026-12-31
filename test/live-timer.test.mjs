@@ -228,6 +228,10 @@ console.log("\n── §6 the wiring ──");
   check("goLive() reads the timer once, after claiming busy, and starts the stage in its mode",
     busyAt > 0 && readAt > busyAt && (live.match(/liveTimerMode\(/g) || []).length === 1 &&
     /runGoCountdown\(liveTimerSec, liveTimer\);/.test(live) && /heldGen: null/.test(live));
+  check("...and under the full-body gate the numbers wait for the whole body, then start before the connect (2026-12-30)",
+    /if \(!\(typeof fullBodyGateEnabled === "function" && fullBodyGateEnabled\(\)\)\) runGoCountdown\(liveTimerSec, liveTimer\);/.test(live) &&
+    live.indexOf("if (_liveTimerPlan && !_goCountdown) runGoCountdown(") > live.indexOf("await awaitBodyPresence(") &&
+    live.indexOf("if (_liveTimerPlan && !_goCountdown) runGoCountdown(") < live.indexOf("await connectRealtime();"));
   /* The presence gate runs under a timer too, as on main: skipping it for a day let a session open
      on a shopper whose legs were out of frame, and the render invented long trousers and shoes. */
   check("...and runs main's presence gate under a timer too - the engine first sees the whole body",

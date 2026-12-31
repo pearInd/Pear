@@ -822,8 +822,11 @@ html[dir="ltr"] .camera-card__timer-val { direction: ltr; }
   position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
   padding: 16px; pointer-events: none; background: rgba(13, 13, 13, .44); animation: fade .22s ease-out backwards;
 }
+/* The whole body is in frame and the short hold is running: the words alone, over a clear picture. */
+#presenceOverlay.is-whole { background: rgba(13, 13, 13, .16); }
+#presenceOverlay.is-whole .presence-guide { display: none; }
 #presenceOverlay.is-leaving { opacity: 0; transition: opacity .18s; }
-.presence-overlay__text { max-width: 24em; color: #fff; font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; text-wrap: balance; }
+.presence-overlay__text { max-width: 24em; color: #fff; font-size: clamp(20px, 5.6vw, 26px); text-shadow: 0 1px 12px rgba(13, 13, 13, .5); font-weight: 600; line-height: 1.4; text-align: center; text-wrap: balance; }
 .presence-guide { --pg: 200, 224, 116; position: relative; flex: none; height: min(250px, 56%); aspect-ratio: 170 / 260; max-width: 100%; }
 .presence-guide > *, .pg-figure > *, .pg-zoom > *, .pg-walk > *, .pg-arm > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .presence-guide svg { overflow: visible; }

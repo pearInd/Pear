@@ -389,6 +389,9 @@
                       its landmarks mapped back to whole-frame coordinates, following the hips,
                       handing back after three empty windows; nothing changes while the whole
                       frame finds the body; one inference per call; the full model is loaded.
+     pose-contrast
+                      White clothes on a white wall (2026-12-31): read from a contrast-raised copy,
+                      only for a shopper who blends into the background, decided in the gate.
      cloak, rt-proxy
                       "Nobody should see anything related to the render engine or any AI we use"
                       (2026-10-03): every shipped file is cloaked (no vendor word survives, same
@@ -543,6 +546,7 @@ const SUITES = [
   ["room-latency", "room-latency.test.mjs"],
   ["live-timer", "live-timer.test.mjs"],
   ["pose-focus", "pose-focus.test.mjs"],
+  ["pose-contrast", "pose-contrast.test.mjs"],
   ["torso-twist", "torso-twist.test.mjs"],
   ["api-version", "api-version.test.mjs"],
   ["token-origin", "token-origin.test.mjs"],
