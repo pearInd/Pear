@@ -35,6 +35,7 @@
   "dependencies": {
     "@decartai/sdk": "0.1.5",
     "@google/genai": "^2.13.0",
+    "@simplewebauthn/server": "14.2.1",
     "@supabase/supabase-js": "^2.108.2",
     "dotenv": "^16.6.1",
     "express": "^4.21.2",

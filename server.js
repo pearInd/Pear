@@ -51,6 +51,7 @@ import { promptTokenForRequest } from "./lib/prompt-token.js";
 import { sealTicket } from "./lib/rt-proxy.js";
 /* Who a costly call belongs to, and whether it may run (2026-12-22 - lib/brands.js). */
 import { createBrandService, BRAND_QUERY } from "./lib/brands.js";
+import { createPasskeyService } from "./lib/passkeys.js";
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -79,6 +80,11 @@ const ALLOWED_ORIGINS = (process.env.DECART_ALLOWED_ORIGINS || "")
 /* Brand keys, allowed domains and usage counting. BRAND_ENFORCE=off|log|on, "log" by default: count and
    log, never block. */
 const brands = createBrandService({ getClient: () => supabase });
+
+/* Shopper passkeys, beside the e-mailed code. Off (503, no button in the room) until supabase_setup_v24.sql runs. */
+const passkeys = createPasskeyService({
+  getClient: () => supabase, findUserByEmail, publicUser, mayEmbed: brands.mayEmbed,
+});
 
 /* ── Express setup ───────────────────────────────────────────────────────── */
 const app = express();
@@ -157,6 +163,7 @@ const sizeLimiter     = rateLimit({ windowMs: 60_000, max: 120 });  // size verd
 const promptLimiter   = rateLimit({ windowMs: 60_000, max: 240 });  // wire prompts - a few per garment (angle x size delta), memoised client-side
 const bodyEstimateLimiter = rateLimit({ windowMs: 60_000, max: 10 }); // height/weight from a photo - one model call per press
 const brandSessionLimiter = rateLimit({ windowMs: 60_000, max: 60 });  // brand tokens - one per shopper per ~25 min
+const passkeyLimiter = rateLimit({ windowMs: 60_000, max: 30 });     // two calls per sign-in, two per new passkey
 const photoTryOnLimiter = rateLimit({ windowMs: 60_000, max: 6 });   // photo try-on - one image generation per photo
 
 /* ── CORS enforcement ────────────────────────────────────────────────────────
@@ -415,6 +422,7 @@ app.post("/api/brand-session", brandSessionLimiter, brands.session);
 /* The code e-mail costs a send, so it needs a store's pass too. Here and not on the route: that
    block runs standalone in otp-single-verification (CLAUDE.md §2.6). */
 app.use("/api/send-otp", brands.guard("otp", { count: false }));
+app.post("/api/passkey/:step", passkeyLimiter, brands.guard("passkey", { count: false }), passkeys.handler(ownPageOrigin));
 
 mountTokenRoute("/api/realtime-token");
 mountTokenRoute("/api/tryon");
@@ -695,6 +703,7 @@ app.post("/api/verify-otp", userLimiter, (req, res) => {
     return res.json({ ok: false, error: "expired" });
   }
   if (String(rec.code) !== code) {
+    rec.misses = (rec.misses || 0) + 1;
     return res.json({ ok: false, error: "invalid" });
   }
   // Logged, not silent: a replay is BENIGN but it is also the only signal that
@@ -702,7 +711,10 @@ app.post("/api/verify-otp", userLimiter, (req, res) => {
   // volume, look at the client guards (OTP_IN_FLIGHT) before anything else.
   if (rec.consumed) console.log(`[verify-otp] replay accepted for ${email} (code still within its TTL)`);
   rec.consumed = true;   // kept, not deleted - see the block above
-  res.json({ ok: true });
+  /* The proof that lets the room offer a passkey (lib/passkeys.js). A passkey outlives the code, so a code that was
+     guessed at gives none. typeof: this block runs standalone in otp-single-verification. */
+  const ticket = typeof passkeys !== "undefined" && !(rec.misses > 5) ? passkeys.ticketFor(email) : null;
+  res.json(ticket ? { ok: true, passkeyTicket: ticket } : { ok: true });
 });
 
 /* POST /api/users - identify (or create) a user by EMAIL. Email is the ONLY
@@ -3372,7 +3384,8 @@ const ROOM_ASSET = /\.(m?js|css|svg|png|jpe?g|webp|gif|ico|mp4|wasm)$/i;
 app.use("/fitting-room", (req, res, next) => {
   let file = "";
   try { file = decodeURIComponent(req.path); } catch { /* not a file of ours */ }
-  if (ROOM_ASSET.test(file) || isDebugToken(req.query.pear_debug)) return next();
+  /* passkey.html: the small window Safari needs to add a passkey. It does nothing unless our own room opened it. */
+  if (ROOM_ASSET.test(file) || file === "/passkey.html" || isDebugToken(req.query.pear_debug)) return next();
   return brands.page(req, res, next);
 });
 

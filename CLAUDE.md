@@ -2659,6 +2659,28 @@ the chest at 41-65 degrees in every clip read (11-07 x3, 10-18 c06-c08; c07 drew
 
 ---
 
+### 7.43 Passkeys for shoppers - face or fingerprint instead of the next code (2026-12-31, identity only)
+The owner: "identify by e-mail once, get the code, and after that just use a passkey; whoever does not want one, the code as usual."
+Nothing in Layers A-D changed (`trace:prompt` identical, no Worker deploy).
+- **The flow:** right after a code is accepted the room offers to add a passkey (`offerPasskey()`, held between verification and
+  `routeUser()` by `routeVerified()`); "not now" goes on as before. The first screen has a second button, "Sign in with face or
+  fingerprint", first in the form where this browser already used one (`pear_passkey`). Every failure leaves the form as it was.
+- **Shown only when it can work:** a device with its own check, and a server that answers `/api/passkey/login-options`. No table
+  (`archive/supabase_setup_v24.sql`), no `BRAND_TOKEN_SECRET` or no database -> 503 and the room is exactly the old one.
+- **`lib/passkeys.js`:** `/api/verify-otp` answers a signed ten-minute `passkeyTicket` - the only thing that lets a passkey onto an
+  account (never the page's word). Challenges are signed and carried by the page, since instances share no memory;
+  `last_challenge_ms` makes an answer single-use. Only public keys are stored. The store's page signed into the answer must be one of
+  the brand pass's domains (`brands.mayEmbed()`).
+- **Safari, and every browser on an iPhone, cannot ADD a passkey inside another site's page** (it can use one there): the room opens
+  `passkey.html`, a small window of our own that only asks the device. `window.open` must stay ahead of any await.
+- The widget's iframe `allow` carries `publickey-credentials-get/-create`; a cached old widget -> the small window on Chrome.
+- **One host, one set of passkeys:** a preview's and production's are separate; moving the room off its host loses them (the code remains).
+- `passkeys` test (33): a software authenticator against the real verifier. Driven in Chromium with a virtual authenticator, the
+  built room inside another site's page. **Not measured on a real iPhone or Android phone.**
+- **Older than this and not changed:** `/api/users/relink` and `POST /api/users` believe the page that the code was checked.
+
+---
+
 ## 8. MANDATORY PRE-PUSH VISUAL QA PROTOCOL
 
 Before executing any `git push`, run this loop to completion:

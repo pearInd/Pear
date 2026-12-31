@@ -29,7 +29,7 @@
    TOKEN_ENDPOINT, fetched the instant the user goes live (see mintEphemeralToken).
    We destructure the derived constants so existing call sites read naturally.   */
 import { CONFIG } from "./config.js";
-import { t, tf, setupLangToggle, byLang } from "./i18n.js";
+import { t, tf, setupLangToggle, byLang, getActiveLang } from "./i18n.js";
 import { playBrandTransition } from "./brand-motion.js";
 import { dyeFilmLeaf } from "./film-leaf.js";
 const {
@@ -16269,6 +16269,7 @@ function showIdentityGate(opts) {
     }
   });
   if (errEl) errEl.hidden = true;
+  if (typeof setupPasskeySignIn === "function") setupPasskeySignIn();
   if (typeof resumeIdentity === "function") resumeIdentity();
 }
 
@@ -16318,6 +16319,120 @@ async function setupIdentityGate() {
   }
 
   showIdentityGate();
+}
+
+/* =============================================================================
+   PASSKEY SIGN-IN (CLAUDE.md §7.43) - instead of the e-mailed code, never in its place: the code stays the default,
+   and every failure here leaves the shopper on the name + email form exactly as it was.
+     · the button on the first screen shows only on a device that can, and only while the server has passkeys on
+     · right after a code is accepted the room offers to add one ("not now" goes on as before)
+   The device part is passkey.js; the checks are lib/passkeys.js.
+   ============================================================================= */
+const PASSKEY_KEY = "pear_passkey";            // this browser has one: its button comes first. Survives a log-out
+const PASSKEY_OPTIONS_FRESH_MS = 8 * 60_000;   // the server's challenge lives ten minutes
+let passkeyReady = false, passkeyTicket = null, passkeyBusy = false;
+let passkeyLogin = null;                       // { at, ready } - fetched before the press, so the press can ask at once
+
+async function passkeyPost(step, body) {
+  const res = await brandFetch(`/api/passkey/${step}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.ok) throw Object.assign(new Error((data && data.error) || `http_${res.status}`), { name: "PasskeyServer" });
+  return data;
+}
+function passkeyLoginOptions() {
+  if (!passkeyLogin || Date.now() - passkeyLogin.at > PASSKEY_OPTIONS_FRESH_MS) {
+    passkeyLogin = { at: Date.now(), ready: passkeyPost("login-options") };
+    passkeyLogin.ready.catch(() => { passkeyLogin = null; });
+  }
+  return passkeyLogin.ready;
+}
+const passkeyWords = (kind) => ({
+  title: t(kind === "create" ? "passkeyOfferTitle" : "btnPasskeySignIn"), text: t("passkeyOfferText"),
+  button: t(kind === "create" ? "btnPasskeyAdd" : "btnPasskeySignIn"), failed: t("passkeyTryAgain"),
+});
+
+async function setupPasskeySignIn() {
+  const box = $("passkeySignIn"), btn = $("btn-passkey-signin");
+  if (!box || !btn || btn.dataset.wired || !window.PearPasskey) return;
+  btn.dataset.wired = "1";
+  btn.addEventListener("click", signInWithPasskey);
+  if (!(await window.PearPasskey.supported())) return;
+  try { await passkeyLoginOptions(); } catch { return; }   // not set up on the server: the room is as it was
+  passkeyReady = true;
+  try { $("identityForm").classList.toggle("has-passkey", localStorage.getItem(PASSKEY_KEY) === "1"); } catch {}
+  box.hidden = false;
+}
+
+async function signInWithPasskey() {
+  if (passkeyBusy || OTP_IN_FLIGHT.send) return;
+  const btn = $("btn-passkey-signin"), errEl = $("identityError");
+  passkeyBusy = true;
+  btn.disabled = true;
+  if (errEl) errEl.hidden = true;
+  try {
+    const login = passkeyLoginOptions();
+    const credential = await window.PearPasskey.ask("get", login.then((d) => d.options), passkeyWords("get"), getActiveLang());
+    /* A new device id: this browser may still hold somebody else's. */
+    const deviceId = newUuid();
+    const { user } = await passkeyPost("login", { state: (await login).state, credential, deviceId });
+    setDeviceId(deviceId);
+    stampAuthDate();
+    try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {}
+    PEAR_REAUTH_USER = null;
+    console.log("[identity] passkey sign-in:", user.id);
+    routeUser(user);
+  } catch (err) {
+    console.warn("[identity] passkey sign-in failed:", err?.name, err?.message);
+    passkeyLogin = null;
+    passkeyLoginOptions().catch(() => {});
+    if (errEl) { errEl.textContent = t(err?.message === "unknown_passkey" ? "passkeyUnknown" : "passkeyFailed"); errEl.hidden = false; }
+  } finally {
+    passkeyBusy = false;
+    btn.disabled = false;
+  }
+}
+
+/* Called with the shopper already verified. Answers false when there is nothing to offer; otherwise it shows the
+   offer and calls next() once, whatever the shopper does with it. */
+function offerPasskey(next) {
+  const ticket = passkeyTicket, box = $("passkeyOffer");
+  passkeyTicket = null;
+  if (!ticket || !passkeyReady || !box) return false;
+  const heading = $("calcHeading"), subtitle = $("calcSubtitle"), errEl = $("passkeyOfferError");
+  const add = $("btn-passkey-add"), skip = $("btn-passkey-skip");
+  const show = (on) => { box.hidden = !on; if (heading) heading.hidden = on; if (subtitle) subtitle.hidden = on; };
+  let over = false;
+  const finish = (saved) => {
+    if (over) return;
+    over = true;
+    if (saved) { try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {} toast(t("passkeySaved")); }
+    show(false);
+    next();
+  };
+  const ready = passkeyPost("register-options", { ticket });
+  ready.catch(() => finish(false));            // nothing to offer after all
+  errEl.hidden = true;
+  add.disabled = false;
+  skip.onclick = () => finish(false);
+  add.onclick = async () => {
+    if (add.disabled) return;
+    add.disabled = true;
+    errEl.hidden = true;
+    try {
+      const credential = await window.PearPasskey.ask("create", ready.then((d) => d.options), passkeyWords("create"), getActiveLang());
+      await passkeyPost("register", { ticket, state: (await ready).state, credential });
+      finish(true);
+    } catch (err) {
+      if (err?.name === "InvalidStateError") return finish(true);   // this device already has one
+      console.warn("[identity] passkey not added:", err?.name, err?.message);
+      errEl.textContent = t("passkeyAddFailed");
+      errEl.hidden = false;
+    } finally { add.disabled = false; }
+  };
+  show(true);
+  return true;
 }
 
 /* =============================================================================
@@ -16394,6 +16509,12 @@ function showOtpScreen(email, seconds) {
   startOtpCountdown(seconds);
 }
 
+/* The code was accepted: offer a passkey for next time, then go on. */
+function routeVerified(user) {
+  if (typeof offerPasskey === "function" && offerPasskey(() => routeUser(user))) return;
+  routeUser(user);
+}
+
 function hideOtpScreen() {
   stopOtpCountdown();
   const otpForm = $("screen-otp");
@@ -16426,7 +16547,7 @@ async function relinkExistingDevice(deviceId, email) {
       stampAuthDate();
       console.log("[identity] relinked device to existing user:", data.name, "→", data.id);
       hideOtpScreen();
-      routeUser(data);
+      routeVerified(data);
       return;
     }
 
@@ -16457,7 +16578,7 @@ async function finishRegistration(deviceId, name, email) {
         " user:", data.user?.name, "→", data.user?.id
       );
       hideOtpScreen();
-      routeUser(data.user);
+      routeVerified(data.user);
       return;
     }
 
@@ -16495,7 +16616,7 @@ async function finishReauth() {
   stampAuthDate();
   console.log("[identity] re-auth verified:", user?.name, "→", user?.id);
   hideOtpScreen();
-  routeUser(user);
+  routeVerified(user);
 }
 
 async function verifyOtp(code) {
@@ -16543,6 +16664,7 @@ async function verifyOtp(code) {
          isAuthRefreshDue(). */
       setDeviceId(pending.deviceId);
       stampAuthDate();
+      if (typeof passkeyTicket !== "undefined") passkeyTicket = data.passkeyTicket || null;
       /* The "verified" moment (#otpSuccess). Fire-and-forget and pointer-transparent: the next
          screen goes on underneath it, so it never holds the flow. typeof-guarded - this block runs
          standalone in otp-single-verification. */

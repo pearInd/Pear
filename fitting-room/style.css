@@ -405,6 +405,11 @@ body:has(#screen-calculator.active) .step-progress-track { display: block; }
 .focus-calc-hint strong { font-weight: 600; }
 #identityForm, #sizeForm { display: grid; gap: 20px; margin-top: 26px; }
 #identityActions { display: grid; gap: 14px; margin-top: 8px; }
+.passkey-signin { display: grid; gap: 14px; }
+.passkey-signin__or { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink-2); }
+.passkey-signin__or::before, .passkey-signin__or::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+.has-passkey .passkey-signin { order: -1; }
+.has-passkey .passkey-signin__or { order: 1; }
 #otp-countdown { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: center; }
 .otp-card { display: grid; gap: 14px; }
 .container:has(> .otp-card:not([hidden])) .focus-calc-hint { display: none; }

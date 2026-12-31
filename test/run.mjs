@@ -527,6 +527,8 @@ const SUITES = [
   ["cdn-url-integrity", "cdn-url-integrity.test.mjs"],
   ["product-image-trust", "product-image-trust.test.mjs"],
   ["otp-single-verification", "otp-single-verification.test.mjs"],
+  /* Face or fingerprint instead of the next code: only after a code, once per answer, and never in the way. */
+  ["passkeys", "passkeys.test.mjs"],
   ["size-chart-scrape", "size-chart-scrape.test.mjs"],
   ["size-chart-overlay", "size-chart-overlay.test.mjs"],
   ["jsonld-sizes", "jsonld-sizes.test.mjs"],
