@@ -2702,6 +2702,34 @@ The owner: "it starts too early - it should start only when the whole body is in
 
 ---
 
+### 7.43 Passkeys for shoppers - face or fingerprint instead of the next code (2026-12-31, identity only)
+The owner: "identify by e-mail once, get the code, and after that just use a passkey; whoever does not want one, the code as usual."
+Nothing in Layers A-D changed (`trace:prompt` identical, no Worker deploy).
+- **The flow:** right after a code is accepted the room offers to add a passkey (`offerPasskey()`, held between verification and
+  `routeUser()` by `routeVerified()`); "not now" goes on as before. The first screen has a second button, "Sign in with face or
+  fingerprint", above the fields. Every failure leaves the form as it was.
+- **Shown only when it can work:** a device with its own check, and a server that answers `/api/passkey/login-options`. No table
+  (`archive/supabase_setup_v24.sql`), no `BRAND_TOKEN_SECRET` or no database -> 503 and the room is exactly the old one.
+- **`lib/passkeys.js`:** `/api/verify-otp` answers a signed ten-minute `passkeyTicket` - the only thing that lets a passkey onto an
+  account (never the page's word). Challenges are signed and carried by the page, since instances share no memory;
+  `last_challenge_ms` makes an answer single-use. Only public keys are stored. The store's page signed into the answer must be one of
+  the brand pass's domains (`brands.mayEmbed()`).
+- **Safari, and every browser on an iPhone, cannot ADD a passkey inside another site's page** (it can use one there): the room opens
+  `passkey.html`, a small window of our own that only asks the device. `window.open` must stay ahead of any await.
+- The widget's iframe `allow` carries `publickey-credentials-get/-create`; a cached old widget -> the small window on Chrome.
+- **One host, one set of passkeys:** a preview's and production's are separate; moving the room off its host loses them (the code remains).
+- **After the owner tried it (2026-12-31):** the first screen shows the passkey button only where one was already added or used
+  (`pear_passkey`; the offer after a code is how a first one is made). An accepted passkey plays `#passkeyDone` (`celebratePasskey()`, 1.35s).
+  A shopper who has just signed in and skips the measurements gets the logo-to-shirt transition; a known device still opens with none.
+- **"A month passed, fill in the measurements" - when it had not:** that date and the consent lived in the browser alone, so another
+  store, browser or a log-out found neither. The user answers carry `last_fitting_at` (the newest `sessions` row, `userWithLastFitting()`);
+  `adoptAccountHistory()` starts an EMPTY browser from it. A date or a consent record already here always wins, a withdrawal included.
+- `passkeys` test: a software authenticator against the real verifier. Driven in Chromium with a virtual authenticator, the
+  built room inside another site's page. **Not measured on a real iPhone or Android phone.**
+- **Older than this and not changed:** `/api/users/relink` and `POST /api/users` believe the page that the code was checked.
+
+---
+
 ## 8. MANDATORY PRE-PUSH VISUAL QA PROTOCOL
 
 Before executing any `git push`, run this loop to completion:

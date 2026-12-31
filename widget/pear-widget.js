@@ -3544,7 +3544,9 @@
     else { ensureBrandToken().then(goToRoom); setTimeout(goToRoom, BRAND_OPEN_WAIT_MS); }
     iframe.title = "PEAR virtual fitting room";
     /* the fitting room needs webcam access inside the cross-origin iframe */
-    iframe.setAttribute("allow", "camera; microphone; fullscreen");
+    /* ...and passkeys, so a returning shopper can sign in with face or fingerprint (Safari ignores -create; the
+       room opens a small window of its own there). */
+    iframe.setAttribute("allow", "camera; microphone; fullscreen; publickey-credentials-get; publickey-credentials-create");
     /* Cross-origin iframes fire "load" even on a 404 response body (it's still a valid
        HTML document), so this can't distinguish 200 from 404 - but it confirms the
        browser at least reached PEAR_BASE and got SOME response back for `src`. */

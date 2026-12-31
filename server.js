@@ -51,6 +51,7 @@ import { promptTokenForRequest } from "./lib/prompt-token.js";
 import { sealTicket } from "./lib/rt-proxy.js";
 /* Who a costly call belongs to, and whether it may run (2026-12-22 - lib/brands.js). */
 import { createBrandService, BRAND_QUERY } from "./lib/brands.js";
+import { createPasskeyService } from "./lib/passkeys.js";
 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -79,6 +80,11 @@ const ALLOWED_ORIGINS = (process.env.DECART_ALLOWED_ORIGINS || "")
 /* Brand keys, allowed domains and usage counting. BRAND_ENFORCE=off|log|on, "log" by default: count and
    log, never block. */
 const brands = createBrandService({ getClient: () => supabase });
+
+/* Shopper passkeys, beside the e-mailed code. Off (503, no button in the room) until supabase_setup_v24.sql runs. */
+const passkeys = createPasskeyService({
+  getClient: () => supabase, findUserByEmail, publicUser: userWithLastFitting, mayEmbed: brands.mayEmbed,
+});
 
 /* ── Express setup ───────────────────────────────────────────────────────── */
 const app = express();
@@ -157,6 +163,7 @@ const sizeLimiter     = rateLimit({ windowMs: 60_000, max: 120 });  // size verd
 const promptLimiter   = rateLimit({ windowMs: 60_000, max: 240 });  // wire prompts - a few per garment (angle x size delta), memoised client-side
 const bodyEstimateLimiter = rateLimit({ windowMs: 60_000, max: 10 }); // height/weight from a photo - one model call per press
 const brandSessionLimiter = rateLimit({ windowMs: 60_000, max: 60 });  // brand tokens - one per shopper per ~25 min
+const passkeyLimiter = rateLimit({ windowMs: 60_000, max: 30 });     // two calls per sign-in, two per new passkey
 const photoTryOnLimiter = rateLimit({ windowMs: 60_000, max: 6 });   // photo try-on - one image generation per photo
 
 /* ── CORS enforcement ────────────────────────────────────────────────────────
@@ -415,6 +422,7 @@ app.post("/api/brand-session", brandSessionLimiter, brands.session);
 /* The code e-mail costs a send, so it needs a store's pass too. Here and not on the route: that
    block runs standalone in otp-single-verification (CLAUDE.md §2.6). */
 app.use("/api/send-otp", brands.guard("otp", { count: false }));
+app.post("/api/passkey/:step", passkeyLimiter, brands.guard("passkey", { count: false }), passkeys.handler(ownPageOrigin));
 
 mountTokenRoute("/api/realtime-token");
 mountTokenRoute("/api/tryon");
@@ -587,6 +595,19 @@ function publicUser(u) {
   };
 }
 
+/* The profile, with the date of the shopper's last fitting anywhere (the newest `sessions` row filed under them).
+   A browser that has not seen them before has no date of its own and used to ask for the measurements again as if a
+   month had passed. No answer from the table = no date, and the room asks as it did. */
+async function userWithLastFitting(u) {
+  let at = null;
+  try {
+    const { data } = await supabase.from("sessions").select("created_at").eq("user_id", u.id)
+      .order("created_at", { ascending: false }).limit(1);
+    at = data?.[0]?.created_at || null;
+  } catch (err) { console.warn("[users] last fitting unknown:", err?.message); }
+  return { ...publicUser(u), last_fitting_at: at };
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    EMAIL OTP VERIFICATION - first-time visitors (no remembered device_id) must
    verify their email with a 6-digit code before their user row is created.
@@ -695,6 +716,7 @@ app.post("/api/verify-otp", userLimiter, (req, res) => {
     return res.json({ ok: false, error: "expired" });
   }
   if (String(rec.code) !== code) {
+    rec.misses = (rec.misses || 0) + 1;
     return res.json({ ok: false, error: "invalid" });
   }
   // Logged, not silent: a replay is BENIGN but it is also the only signal that
@@ -702,7 +724,10 @@ app.post("/api/verify-otp", userLimiter, (req, res) => {
   // volume, look at the client guards (OTP_IN_FLIGHT) before anything else.
   if (rec.consumed) console.log(`[verify-otp] replay accepted for ${email} (code still within its TTL)`);
   rec.consumed = true;   // kept, not deleted - see the block above
-  res.json({ ok: true });
+  /* The proof that lets the room offer a passkey (lib/passkeys.js). A passkey outlives the code, so a code that was
+     guessed at gives none. typeof: this block runs standalone in otp-single-verification. */
+  const ticket = typeof passkeys !== "undefined" && !(rec.misses > 5) ? passkeys.ticketFor(email) : null;
+  res.json(ticket ? { ok: true, passkeyTicket: ticket } : { ok: true });
 });
 
 /* POST /api/users - identify (or create) a user by EMAIL. Email is the ONLY
@@ -742,7 +767,7 @@ async function createUser(req, res) {
       console.log(`[users] name+email match → auto-login user ${row.id}, relinked device "${deviceId}"`);
       return {
         status: 200,
-        body: { ok: true, user: publicUser({ ...row, device_id: deviceId }), existed: true, matched: "email" },
+        body: { ok: true, user: await userWithLastFitting(row), existed: true, matched: "email" },
       };
     }
     console.warn(`[users] email already registered to a different name → blocked`);
@@ -794,7 +819,7 @@ async function getUserByDevice(req, res) {
   try {
     const user = await findUserByDeviceId(deviceId);
     if (!user) return res.status(404).json({ ok: false, error: "not_found" });
-    res.json({ ok: true, user: publicUser(user) });
+    res.json({ ok: true, user: await userWithLastFitting(user) });
   } catch (err) {
     console.error("[users] lookup failed:", err?.message);
     res.status(500).json({ ok: false, error: err?.message });
@@ -878,7 +903,7 @@ async function relinkUserDevice(req, res) {
     if (error) throw new Error(error.message);
 
     console.log(`[users] relinked device "${deviceId}" to user ${user.id} (${email})`);
-    res.json({ id: user.id, name: user.name, email: user.email, height: user.height, weight: user.weight });
+    res.json(await userWithLastFitting(user));
   } catch (err) {
     console.error("[users] relink failed:", err?.message);
     res.status(500).json({ ok: false, error: err?.message });
@@ -3372,7 +3397,8 @@ const ROOM_ASSET = /\.(m?js|css|svg|png|jpe?g|webp|gif|ico|mp4|wasm)$/i;
 app.use("/fitting-room", (req, res, next) => {
   let file = "";
   try { file = decodeURIComponent(req.path); } catch { /* not a file of ours */ }
-  if (ROOM_ASSET.test(file) || isDebugToken(req.query.pear_debug)) return next();
+  /* passkey.html: the small window Safari needs to add a passkey. It does nothing unless our own room opened it. */
+  if (ROOM_ASSET.test(file) || file === "/passkey.html" || isDebugToken(req.query.pear_debug)) return next();
   return brands.page(req, res, next);
 });
 

@@ -93,6 +93,19 @@ const I18N = {
   btnVerifyOtp:              { he: "אימות", en: "Verify" },
   btnResendOtp:              { he: "שליחת קוד חדש", en: "Send a new code" },
 
+  passkeyOr:                 { he: "או", en: "or" },
+  btnPasskeySignIn:          { he: "כניסה עם פנים או טביעת אצבע", en: "Sign in with face or fingerprint" },
+  passkeyOfferTitle:         { he: "בפעם הבאה, בלי קוד", en: "Skip the code next time" },
+  passkeyOfferText:          { he: "היכנסו עם זיהוי פנים, טביעת אצבע או נעילת המסך. הפנים והאצבע נשארים במכשיר שלכם ולא נשלחים אלינו.", en: "Sign in with your face, fingerprint or screen lock. They stay on your device and are never sent to us." },
+  btnPasskeyAdd:             { he: "הפעלת Passkey", en: "Set up a passkey" },
+  btnPasskeySkip:            { he: "לא עכשיו", en: "Not now" },
+  passkeyDone:               { he: "זיהינו אתכם", en: "You're in" },
+  passkeySaved:              { he: "מעכשיו אפשר להיכנס בלי קוד", en: "You can sign in without a code from now on" },
+  passkeyAddFailed:          { he: "ה-Passkey לא הופעל. אפשר לנסות שוב או להמשיך בלי.", en: "The passkey wasn't set up. Try again, or continue without one." },
+  passkeyTryAgain:           { he: "זה לא הצליח. אפשר לנסות שוב, או לסגור את החלון ולהמשיך בלי.", en: "That didn't work. Try again, or close this window and continue without it." },
+  passkeyFailed:             { he: "הכניסה לא הושלמה. אפשר לנסות שוב, או להמשיך עם שם ואימייל.", en: "Sign-in wasn't completed. Try again, or continue with your name and email." },
+  passkeyUnknown:            { he: "ה-Passkey הזה לא מוכר לנו. המשיכו עם שם ואימייל.", en: "We don't recognise this passkey. Continue with your name and email." },
+
   measurementsRefreshNotice: { he: "עבר חודש מהמדידה האחרונה. כדאי לוודא שהמידות עדיין נכונות.", en: "It's been a month since your last fitting. Check that your measurements are still right." },
   // labelAge / placeholderAge / profileLabelAge removed with the age field itself -
   // see the "AGE - REMOVED" note in app.js.

@@ -405,6 +405,31 @@ body:has(#screen-calculator.active) .step-progress-track { display: block; }
 .focus-calc-hint strong { font-weight: 600; }
 #identityForm, #sizeForm { display: grid; gap: 20px; margin-top: 26px; }
 #identityActions { display: grid; gap: 14px; margin-top: 8px; }
+.passkey-signin { display: grid; gap: 14px; }
+.passkey-signin__or { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink-2); }
+.passkey-signin__or::before, .passkey-signin__or::after { content: ""; flex: 1; height: 1px; background: var(--line-strong); }
+/* a passkey was accepted (celebratePasskey(), 1.35s): plays once, over the whole page */
+.passkey-done {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 18px;
+  background: var(--page); font-size: 20px; font-weight: 600; animation: pk-page .2s ease-out both;
+}
+.passkey-done[hidden] { display: none; }
+.passkey-done svg { width: 132px; height: 132px; fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.passkey-done g, .passkey-done svg path { transform-origin: 60px 60px; }
+.passkey-done__frame { animation: pk-frame .5s cubic-bezier(.5, 0, .2, 1) .12s both; }
+.passkey-done__face { animation: pk-face .3s ease-in .22s both; }
+.passkey-done__ring { stroke: var(--accent); transform: rotate(-90deg); transform-origin: 60px 60px; stroke-dasharray: 100; animation: pk-draw .5s cubic-bezier(.4, 0, .2, 1) .36s both; }
+.passkey-done__check { stroke-dasharray: 100; animation: pk-draw .3s ease-out .66s both; }
+.passkey-done p { animation: pk-word .3s ease-out .62s both; }
+@keyframes pk-page { from { opacity: 0; } }
+@keyframes pk-frame { 45% { transform: scale(1.1); opacity: 1; } to { transform: scale(.72) rotate(45deg); opacity: 0; } }
+@keyframes pk-face { to { transform: scale(.6); opacity: 0; } }
+@keyframes pk-draw { from { stroke-dashoffset: 100; opacity: 0; } 5% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pk-word { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .passkey-done, .passkey-done * { animation: none; }
+  .passkey-done__frame, .passkey-done__face { display: none; }
+}
 #otp-countdown { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: center; }
 .otp-card { display: grid; gap: 14px; }
 .container:has(> .otp-card:not([hidden])) .focus-calc-hint { display: none; }

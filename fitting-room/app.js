@@ -29,7 +29,7 @@
    TOKEN_ENDPOINT, fetched the instant the user goes live (see mintEphemeralToken).
    We destructure the derived constants so existing call sites read naturally.   */
 import { CONFIG } from "./config.js";
-import { t, tf, setupLangToggle, byLang } from "./i18n.js";
+import { t, tf, setupLangToggle, byLang, getActiveLang } from "./i18n.js";
 import { playBrandTransition } from "./brand-motion.js";
 import { dyeFilmLeaf } from "./film-leaf.js";
 const {
@@ -15548,6 +15548,25 @@ function stampMeasurementsDate() {
   try { localStorage.setItem(PEAR_LAST_MEASUREMENTS_KEY, new Date().toISOString()); } catch {}
 }
 
+/* THE BUG THIS CLOSES (Yair, 2026-12-31): "it says a month passed, fill in the measurements, though it hasn't." The
+   clock above and the consent live in this browser, so signing in from another store, another browser or after a
+   log-out found neither. The server knows the account's last fitting (`last_fitting_at`); a browser with NO date of
+   its own starts from that one - a date it does have always wins. The same fitting proves the consent: the room is
+   entered, and a fitting recorded, only after these terms were accepted - so it counts only from the day after this
+   version of them, and never over a record here (an older version, or a withdrawal: clearTermsConsent()). */
+function adoptAccountHistory(user) {
+  const at = Date.parse((user && user.last_fitting_at) || "");
+  if (!Number.isFinite(at)) return;
+  try {
+    if (!localStorage.getItem(PEAR_LAST_MEASUREMENTS_KEY)) localStorage.setItem(PEAR_LAST_MEASUREMENTS_KEY, new Date(at).toISOString());
+    if (!localStorage.getItem(PEAR_CONSENT_KEY) && at > Date.parse(PEAR_TERMS_VERSION) + 24 * 60 * 60 * 1000) {
+      localStorage.setItem(PEAR_CONSENT_KEY, JSON.stringify({
+        version: PEAR_TERMS_VERSION, terms: true, measurements: true, acceptedAt: new Date(at).toISOString(), from: "account",
+      }));
+    }
+  } catch {}
+}
+
 /* =============================================================================
    MONTHLY RE-AUTHENTICATION
    -----------------------------------------------------------------------------
@@ -15686,7 +15705,8 @@ function recordTermsConsent() {
 }
 
 function clearTermsConsent() {
-  try { localStorage.removeItem(PEAR_CONSENT_KEY); } catch {}
+  /* A record of "no", not an empty place: an empty one is filled from the account (adoptAccountHistory). */
+  try { localStorage.setItem(PEAR_CONSENT_KEY, JSON.stringify({ withdrawn: true })); } catch {}
 }
 
 /* Paint the consent lock. Writes [aria-disabled] and never [disabled] - see TWO
@@ -15847,7 +15867,8 @@ function showSizeForm(opts) {
                                 current PEAR_TERMS_VERSION is on record. Without
                                 it: the measurement form, prefilled, once (see
                                 COMPLIANCE above showSizeForm). */
-function routeUser(user) {
+function routeUser(user, { signedIn = false } = {}) {
+  if (typeof adoptAccountHistory === "function") adoptAccountHistory(user);
   // `age` is deliberately NOT carried onto PEAR_USER any more, even when the server
   // still returns a stored one - that value is what the profile popover was painting
   // as "גיל: 5" for a visitor who was never asked. See the "AGE - REMOVED" note.
@@ -15876,17 +15897,17 @@ function routeUser(user) {
       // exactly the same blocking "no matching size" state a fresh visitor would
       // hit, instead of bypassing it entirely via this fast path.
       if (currentUserSize && hasTermsConsent()) {
-        // instant:true - this visitor never saw Screen 1 (pre-paint gate kept
-        // #screen-calculator hidden the whole time), so skip the branded transition
-        // and land directly on the camera with zero visible animation/delay.
-        goToFitting({ instant: true });
+        // A known device never saw Screen 1 (the pre-paint gate kept it hidden), so it lands on the
+        // camera with no animation. A shopper who has just signed in on it gets the logo that becomes
+        // a shirt, exactly as after the measurements (Yair, 2026-12-31).
+        goToFitting({ instant: !signedIn });
         return;
       }
       if (currentUserSize) {
         console.log("[PEAR] returning device, no terms consent on record for v" +
           PEAR_TERMS_VERSION + " → size form (prefilled) instead of the instant skip");
       }
-      showSizeForm({ refreshNotice: true });
+      showSizeForm();   // no size or no consent on record - but no month has passed, so no word of one
     });
     return;
   }
@@ -16301,6 +16322,7 @@ function showIdentityGate(opts) {
     }
   });
   if (errEl) errEl.hidden = true;
+  if (typeof setupPasskeySignIn === "function") setupPasskeySignIn();
   if (typeof resumeIdentity === "function") resumeIdentity();
 }
 
@@ -16350,6 +16372,133 @@ async function setupIdentityGate() {
   }
 
   showIdentityGate();
+}
+
+/* =============================================================================
+   PASSKEY SIGN-IN (CLAUDE.md §7.43) - instead of the e-mailed code, never in its place: the code stays the default,
+   and every failure here leaves the shopper on the name + email form exactly as it was.
+     · the button on the first screen shows only where a passkey was already added or used (Yair, 2026-12-31: with
+       none, it is not offered at all), on a device that can, and only while the server has passkeys on
+     · right after a code is accepted the room offers to add one ("not now" goes on as before)
+   The device part is passkey.js; the checks are lib/passkeys.js.
+   ============================================================================= */
+const PASSKEY_KEY = "pear_passkey";            // this browser has one: its button is shown. Survives a log-out
+const PASSKEY_OPTIONS_FRESH_MS = 8 * 60_000;   // the server's challenge lives ten minutes
+const PASSKEY_DONE_MS = 1350;                  // .passkey-done in style.css runs this long
+let passkeyReady = false, passkeyTicket = null, passkeyBusy = false;
+let passkeyLogin = null;                       // { at, ready } - fetched before the press, so the press can ask at once
+
+async function passkeyPost(step, body) {
+  const res = await brandFetch(`/api/passkey/${step}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.ok) throw Object.assign(new Error((data && data.error) || `http_${res.status}`), { name: "PasskeyServer" });
+  return data;
+}
+function passkeyLoginOptions() {
+  if (!passkeyLogin || Date.now() - passkeyLogin.at > PASSKEY_OPTIONS_FRESH_MS) {
+    passkeyLogin = { at: Date.now(), ready: passkeyPost("login-options") };
+    passkeyLogin.ready.catch(() => { passkeyLogin = null; });
+  }
+  return passkeyLogin.ready;
+}
+const passkeyWords = (kind) => ({
+  title: t(kind === "create" ? "passkeyOfferTitle" : "btnPasskeySignIn"), text: t("passkeyOfferText"),
+  button: t(kind === "create" ? "btnPasskeyAdd" : "btnPasskeySignIn"), failed: t("passkeyTryAgain"),
+});
+
+async function setupPasskeySignIn() {
+  const box = $("passkeySignIn"), btn = $("btn-passkey-signin");
+  if (!box || !btn || btn.dataset.wired || !window.PearPasskey) return;
+  btn.dataset.wired = "1";
+  btn.addEventListener("click", signInWithPasskey);
+  if (!(await window.PearPasskey.supported())) return;
+  try { await passkeyLoginOptions(); } catch { return; }   // not set up on the server: the room is as it was
+  passkeyReady = true;
+  try { box.hidden = localStorage.getItem(PASSKEY_KEY) !== "1"; } catch {}
+}
+
+/* The device said yes: the scan frame closes into a ring and the face becomes a check (style.css, .passkey-done).
+   Resolves when it has been seen; the next screen comes after it. */
+function celebratePasskey(word) {
+  const el = $("passkeyDone");
+  if (!el) return Promise.resolve();
+  $("passkeyDoneText").textContent = t(word);
+  el.hidden = false;
+  return new Promise((done) => setTimeout(() => { el.hidden = true; done(); }, PASSKEY_DONE_MS));
+}
+
+async function signInWithPasskey() {
+  if (passkeyBusy || OTP_IN_FLIGHT.send) return;
+  const btn = $("btn-passkey-signin"), errEl = $("identityError");
+  passkeyBusy = true;
+  btn.disabled = true;
+  if (errEl) errEl.hidden = true;
+  try {
+    const login = passkeyLoginOptions();
+    const credential = await window.PearPasskey.ask("get", login.then((d) => d.options), passkeyWords("get"), getActiveLang());
+    /* A new device id: this browser may still hold somebody else's. */
+    const deviceId = newUuid();
+    const { user } = await passkeyPost("login", { state: (await login).state, credential, deviceId });
+    setDeviceId(deviceId);
+    stampAuthDate();
+    try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {}
+    PEAR_REAUTH_USER = null;
+    console.log("[identity] passkey sign-in:", user.id);
+    await celebratePasskey("passkeyDone");
+    routeUser(user, { signedIn: true });
+  } catch (err) {
+    console.warn("[identity] passkey sign-in failed:", err?.name, err?.message);
+    passkeyLogin = null;
+    passkeyLoginOptions().catch(() => {});
+    if (err?.message === "unknown_passkey") { try { localStorage.removeItem(PASSKEY_KEY); } catch {} }   // not offered next time
+    if (errEl) { errEl.textContent = t(err?.message === "unknown_passkey" ? "passkeyUnknown" : "passkeyFailed"); errEl.hidden = false; }
+  } finally {
+    passkeyBusy = false;
+    btn.disabled = false;
+  }
+}
+
+/* Called with the shopper already verified. Answers false when there is nothing to offer; otherwise it shows the
+   offer and calls next() once, whatever the shopper does with it. */
+function offerPasskey(next) {
+  const ticket = passkeyTicket, box = $("passkeyOffer");
+  passkeyTicket = null;
+  if (!ticket || !passkeyReady || !box) return false;
+  const heading = $("calcHeading"), subtitle = $("calcSubtitle"), errEl = $("passkeyOfferError");
+  const add = $("btn-passkey-add"), skip = $("btn-passkey-skip");
+  const show = (on) => { box.hidden = !on; if (heading) heading.hidden = on; if (subtitle) subtitle.hidden = on; };
+  let over = false;
+  const finish = (saved) => {
+    if (over) return;
+    over = true;
+    if (!saved) { show(false); next(); return; }
+    try { localStorage.setItem(PASSKEY_KEY, "1"); } catch {}
+    celebratePasskey("passkeySaved").then(() => { show(false); next(); });
+  };
+  const ready = passkeyPost("register-options", { ticket });
+  ready.catch(() => finish(false));            // nothing to offer after all
+  errEl.hidden = true;
+  add.disabled = false;
+  skip.onclick = () => finish(false);
+  add.onclick = async () => {
+    if (add.disabled) return;
+    add.disabled = true;
+    errEl.hidden = true;
+    try {
+      const credential = await window.PearPasskey.ask("create", ready.then((d) => d.options), passkeyWords("create"), getActiveLang());
+      await passkeyPost("register", { ticket, state: (await ready).state, credential });
+      finish(true);
+    } catch (err) {
+      if (err?.name === "InvalidStateError") return finish(true);   // this device already has one
+      console.warn("[identity] passkey not added:", err?.name, err?.message);
+      errEl.textContent = t("passkeyAddFailed");
+      errEl.hidden = false;
+    } finally { add.disabled = false; }
+  };
+  show(true);
+  return true;
 }
 
 /* =============================================================================
@@ -16426,6 +16575,13 @@ function showOtpScreen(email, seconds) {
   startOtpCountdown(seconds);
 }
 
+/* The code was accepted: offer a passkey for next time, then go on. */
+function routeVerified(user) {
+  const next = () => routeUser(user, { signedIn: true });
+  if (typeof offerPasskey === "function" && offerPasskey(next)) return;
+  next();
+}
+
 function hideOtpScreen() {
   stopOtpCountdown();
   const otpForm = $("screen-otp");
@@ -16458,7 +16614,7 @@ async function relinkExistingDevice(deviceId, email) {
       stampAuthDate();
       console.log("[identity] relinked device to existing user:", data.name, "→", data.id);
       hideOtpScreen();
-      routeUser(data);
+      routeVerified(data);
       return;
     }
 
@@ -16489,7 +16645,7 @@ async function finishRegistration(deviceId, name, email) {
         " user:", data.user?.name, "→", data.user?.id
       );
       hideOtpScreen();
-      routeUser(data.user);
+      routeVerified(data.user);
       return;
     }
 
@@ -16527,7 +16683,7 @@ async function finishReauth() {
   stampAuthDate();
   console.log("[identity] re-auth verified:", user?.name, "→", user?.id);
   hideOtpScreen();
-  routeUser(user);
+  routeVerified(user);
 }
 
 async function verifyOtp(code) {
@@ -16575,6 +16731,7 @@ async function verifyOtp(code) {
          isAuthRefreshDue(). */
       setDeviceId(pending.deviceId);
       stampAuthDate();
+      if (typeof passkeyTicket !== "undefined") passkeyTicket = data.passkeyTicket || null;
       /* The "verified" moment (#otpSuccess). Fire-and-forget and pointer-transparent: the next
          screen goes on underneath it, so it never holds the flow. typeof-guarded - this block runs
          standalone in otp-single-verification. */
