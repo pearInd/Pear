@@ -39,12 +39,12 @@ for (const cam of [90, 160]) {
   const s = scene(172); const body = s.sole_y - s.crown_y;
   s.references = [{ kind: "phone", top_y: 300, bottom_y: 300 + (body * 15.3) / 172 }];
   const m = measureHeight(s);
-  check("§1.3 a phone alone is too short a ruler", m === null, m);
+  check("§1.3 a phone alone is too short a ruler to measure by: at most rough", m === null || m.rough === true, m);
 }
 
 {
   const far = measureHeight(scene(200, { cam: 125, z: 250, refs: [["door", 560]] }));
-  check("§1.4 a door alone, far behind, is not a measurement: the camera's height is not known", far === null, far);
+  check("§1.4 a door alone, far behind, is not a measurement: the camera's height is not known", far === null || far.rough === true, far);
   const near = measureHeight(scene(200, { cam: 95, refs: [["door", 320]] }));
   check("§1.5 ...beside the person it is, at any camera height", near && Math.abs(near.height - 200) < 5, near);
 }
@@ -76,12 +76,14 @@ for (const cam of [90, 160]) {
     check(`§1.6 a ${truth} cm body reads within ${within} cm`, m && Math.abs(m.height - truth) <= within, m);
   }
   const y = readScale(located(63, 938, ["coffee_table", 715, 898], ["sofa_seat", 665, 865]));
-  check("§1.7 a sofa and a coffee table are no ruler", measureHeight(located(63, 938, ["coffee_table", 715, 898], ["sofa_seat", 665, 865])) === null, y);
+  const sofa = measureHeight(located(63, 938, ["coffee_table", 715, 898], ["sofa_seat", 665, 865]));
+  check("§1.7 a sofa and a coffee table are no ruler, and he looks 184: still no height", (sofa === null || sofa.rough === true) && settleHeight(sofa, 184) === null, sofa);
 }
 
 console.log("\n── §2 it abstains ──");
 check("§2.1 nothing of a known size", measureHeight(scene(180)) === null);
-check("§2.2 a sofa alone: sofas differ too much", measureHeight(scene(180, { refs: [["sofa_seat", 400]] })) === null);
+{ const m = measureHeight(scene(180, { refs: [["sofa_seat", 400]] }));
+  check("§2.2 a sofa alone never measures: sofas differ too much", m === null || m.rough === true, m); }
 check("§2.3 objects that contradict each other", measureHeight(scene(180, { refs: [["door", 320, 165], ["dining_table", 310, 95]] })) === null);
 check("§2.4 a cropped body", measureHeight({ ...scene(180, { refs: [["door", 330]] }), full_body: false }) === null);
 check("§2.5 a sitting body", measureHeight({ ...scene(180, { refs: [["door", 330]] }), upright: false }) === null);
@@ -91,6 +93,11 @@ check("§2.7 junk", measureHeight(null) === null && measureHeight({}) === null &
 console.log("\n── §3 the measurement against the proportions ──");
 check("§3.1 the measured height is the answer, not an average with the reading", settleHeight({ height: 200, spread: 6 }, 184) === 200);
 check("§3.2 they contradict outright: no height", settleHeight({ height: 212, spread: 6 }, 170) === null);
+check("§3.4 a rough measurement answers where the look agrees, between the two", (() => {
+  const h = settleHeight({ height: 175, spread: 21, rough: true }, 182); return h > 175 && h < 182; })());
+check("§3.5 ...and never where they part: the 200 cm man who looks 184", settleHeight({ height: 201, spread: 21, rough: true }, 184) === null);
+{ const m = measureHeight(scene(170, { refs: [["chest_of_drawers", 340]] }));
+  check("§3.6 a chest of drawers alone is rough, a wardrobe measures", m?.rough === true && !measureHeight(scene(170, { refs: [["wardrobe", 340]] }))?.rough, m); }
 check("§3.3 nothing measured: no height", settleHeight(null, 178) === null);
 
 console.log("\n── §4 the call ──");
