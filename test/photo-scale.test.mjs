@@ -97,7 +97,12 @@ check("§3.4 a rough measurement answers where the look agrees, between the two"
   const h = settleHeight({ height: 175, spread: 21, rough: true }, 182); return h > 175 && h < 182; })());
 check("§3.5 ...and never where they part: the 200 cm man who looks 184", settleHeight({ height: 201, spread: 21, rough: true }, 184) === null);
 { const m = measureHeight(scene(170, { refs: [["chest_of_drawers", 340]] }));
-  check("§3.6 a chest of drawers alone is rough, a wardrobe measures", m?.rough === true && !measureHeight(scene(170, { refs: [["wardrobe", 340]] }))?.rough, m); }
+  const one = measureHeight(scene(170, { refs: [["wardrobe", 340]] })), two = measureHeight(scene(170, { refs: [["wardrobe", 340], ["door", 360]] }));
+  check("§3.6 one object never measures alone, whatever it is; a second one is its witness", m?.rough === true && one?.rough === true && two && !two.rough, { one, two }); }
+{ /* Points the model gave on real photos, 2026-12-31: people of 190 and 185 cm beside doors taller than a home's, look 185. */
+  const at = (crown_y, sole_y, bottom_y, top_y) => measureHeight({ person_visible: true, full_body: true, upright: true, crown_y, sole_y, references: [{ kind: "door", bottom_y, top_y }] });
+  check("§3.7 a grand door does not make a tall man short: asked, not guessed", [at(185, 955, 955, 15), at(215, 972, 972, 38), at(131, 883, 750, 55)].every((m) => settleHeight(m, 185) === null));
+  check("§3.8 an object cut off by the edge of the photo is no ruler", at(168, 963, 832, 0) === null && at(200, 900, 1000, 40) === null); }
 check("§3.3 nothing measured: no height", settleHeight(null, 178) === null);
 
 console.log("\n── §4 the call ──");
@@ -115,7 +120,7 @@ console.log("\n── §4 the call ──");
     return { a, scaleCalls, calls };
   };
   const ok = await run(scene(184, { refs: [["door", 330]] }));
-  check("§4.1 a measured height fills, the weight at that height", ok.a.ok && ok.a.height >= 183 && ok.a.height <= 185
+  check("§4.1 a height measured by one object and confirmed by the look fills, the weight at that height", ok.a.ok && ok.a.height >= 180 && ok.a.height <= 185
     && Math.abs(ok.a.weight - 24 * (ok.a.height / 100) ** 2) <= 1, ok);
   check("§4.2 two calls in all", ok.scaleCalls === 1 && ok.calls === 2, ok);
   const none = await run(scene(180));
