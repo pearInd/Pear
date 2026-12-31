@@ -964,8 +964,8 @@ app.post("/api/prompt", promptLimiter, (req, res) => {
 /* ── Height / weight from a photo - POST /api/body-estimate ─────────────────────
    Screen 1's "estimate from a photo" (lib/body-estimate.js). Request: { image: a data:
    URL (jpeg/png/webp), height?, weight?, chest?, waist?, legs?, gender? } - a typed value
-   is sent as KNOWN. Response: { ok: true, height, weight, chest|null, waist|null,
-   legs|null, confidence } or { ok: false, reason }.
+   is sent as KNOWN. Response: { ok: true, height, weight, chest, waist, legs, derived,
+   confidence } or { ok: false, reason }.
    Always 200 except an unusable image (400): the browser treats every `ok: false` as
    "fill nothing", so the form stays as the shopper left it (CLAUDE.md §2.5).
    The photo is never stored or logged - only the outcome is. */
@@ -973,8 +973,6 @@ app.post("/api/body-estimate", bodyEstimateLimiter, brands.guard("body_estimate"
   res.set("Cache-Control", "no-store");
   const request = sanitizeBodyEstimateRequest(req.body);
   if (!request.image) return res.status(400).json({ ok: false, reason: "bad_image" });
-  if (process.env.VERCEL_ENV === "preview" && req.body?.evalModels)
-    return res.json(await (await import("./lib/body-estimate.js")).evalModels(request, GEMINI_API_KEY));
   const answer = await estimateBodyFromPhoto(request, GEMINI_API_KEY);
   console.log(`[body-estimate] ${answer.ok ? `ok (confidence ${answer.confidence})` : answer.reason}`);
   res.json(answer);
