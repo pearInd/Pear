@@ -430,6 +430,8 @@ body:has(#screen-calculator.active) .step-progress-track { display: block; }
   display: grid; padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow);
   animation: rise .25s var(--ease) backwards;
 }
+/* The "type your height first" tip opens with the menu: the menu goes under it, not over it. */
+.photo-estimate:has(.photo-estimate__status:not([hidden])) .photo-estimate__menu { top: calc(100% + 8px); }
 .photo-estimate__menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border: 0; border-radius: 12px; background: none; font-size: 15px; font-weight: 500; text-align: start; cursor: pointer; }
 .photo-estimate__menu button:active { background: rgba(var(--ink-rgb), .06); }
 .photo-estimate__note, .photo-estimate__status { margin-top: 8px; font-size: 14px; color: var(--ink-2); text-align: center; }

@@ -964,8 +964,8 @@ app.post("/api/prompt", promptLimiter, (req, res) => {
 /* ── Height / weight from a photo - POST /api/body-estimate ─────────────────────
    Screen 1's "estimate from a photo" (lib/body-estimate.js). Request: { image: a data:
    URL (jpeg/png/webp), height?, weight?, chest?, waist?, legs?, gender? } - a typed value
-   is sent as KNOWN. Response: { ok: true, height, weight, chest|null, waist|null,
-   legs|null, confidence } or { ok: false, reason }.
+   is sent as KNOWN. Response: { ok: true, height, weight, chest, waist, legs, derived,
+   confidence } or { ok: false, reason }.
    Always 200 except an unusable image (400): the browser treats every `ok: false` as
    "fill nothing", so the form stays as the shopper left it (CLAUDE.md §2.5).
    The photo is never stored or logged - only the outcome is. */
