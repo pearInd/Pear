@@ -137,6 +137,11 @@ console.log("\n── §4c the objects ──");
   check("§4c.3 a mislabelled object does not pull the others", wrong && wrong.refs.length === 1 && Math.abs(wrong.height - 180) < 12, wrong);
 }
 
+{ /* the points located in a rendered room, 183 cm (2026-12-31) */
+  const m = measureHeight({ person_visible: true, full_body: true, upright: true, crown_y: 295, sole_y: 813, references: [
+    { kind: "wardrobe", bottom_y: 738, top_y: 260 }, { kind: "office_chair_seat", bottom_y: 813, top_y: 652 }, { kind: "chair_back", bottom_y: 813, top_y: 483 }] });
+  check("§4c.4 an office chair's back is not an ordinary chair's", m && !m.refs.some((x) => x.kind === "chair_back") && m.height > 165, m); }
+
 console.log("\n── §5 the room ──");
 {
   const APP = readFileSync(new URL("../fitting-room/app.js", import.meta.url), "utf8");
