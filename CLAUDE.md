@@ -2689,6 +2689,15 @@ The owner: "it starts too early - it should start only when the whole body is in
   (`sameSpot()`: 0.15 of a torso, 8% of its size). The reveal's second look does not ask for the middle or the arms again. Finding the wall's edge in the
   pixels was tried and dropped: frames and doors behind the owner read the same. **Cost:** arms tight to the sides or hands in pockets are
   asked to move away and nothing starts until they do. `§9.18`, `§9.19`.
+- **White on white (2026-12-31, the owner: "it should work well even with a white background and white clothes").** No free clip of one
+  was found, so four levels were painted over the recorded clips (walls and clothes repainted, head and hands kept). With 10 levels of 255
+  between cloth and wall the points drift and the turn's shoulder order flips in 8 of 99 readings; with 5 the knees land 0.4 of a torso away or nobody is
+  found, and the gate never opens. WHITE ON WHITE (`settlePoseContrast()`, app.js): when 6 of 12 spots down the body are within 24 levels of the
+  background beside them (recorded clips: 0-5; white: 6-12), or nobody is found in 8 readings, the model reads a copy with its local contrast raised
+  (CLAHE, 360 rows, 6 tiles, clip 8), through the turn as well. Decided in the go-live gate only; everyone else's picture is the camera's own. Flips 8 -> 2
+  and 10 -> 1. **5 tiles with clip 16 looked as good standing still and ruined the turn** (13 flips) - measure a new setting on the turn too.
+  `?pose_contrast=0` is off; a TEST record logs `pose-contrast`; `pose-contrast` test. **Limits:** at 5 levels a man with his arms near
+  his body was still refused for 45s; in the room run one white turn of six ended with the back on the front. Not seen on a real white room.
 - `body-presence-gate` §9, `live-timer`, `torso-twist` §4.3c. A clip cut at the feet (the rig's u20/u21/u22/vneck/yellow) needs `full_body=0`.
 
 ---

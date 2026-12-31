@@ -7668,6 +7668,7 @@ function teardown() {
   // rather than the only one - deliberately, since it is the timer most likely to be
   // running at the exact moment a session ends.
   stopFrameFreezeWatch();
+  if (typeof resetPoseContrast === "function") resetPoseContrast();   // the next reader sees the camera's own picture
   // The self-timer's stage countdown and its plan (see "CAMERA GUIDE + SELF-TIMER"). A reveal it
   // was holding resolves after this returns and is dropped by the sessionGen bump above.
   if (typeof cancelGoCountdown === "function") cancelGoCountdown();
@@ -7785,6 +7786,7 @@ function resetTryOnSession() {
   if (typeof makeTwistState === "function" && typeof _poseTwist !== "undefined") _poseTwist = makeTwistState();
   if (typeof _poseFocus !== "undefined") _poseFocus = null;
   if (typeof _poseFullMisses !== "undefined") _poseFullMisses = 0;
+  if (typeof resetPoseContrast === "function") resetPoseContrast();
   if (retired.length) {
     console.warn(`[PEAR] try-on reset: the previous session left ${retired.join(" + ")} running - retired before this one starts`);
   }
@@ -19709,7 +19711,8 @@ function detectPoseFrame(detector, video) {
   /* The whole frame, exactly as always - unless the whole frame has stopped finding a body, in
      which case a window around the shopper (see POSE FOCUS WINDOW below). One call either way. */
   const win = typeof poseFocusWindow === "function" ? poseFocusWindow(video) : null;
-  const result = detector.detectForVideo(win ? win.canvas : video, ts);
+  const seen = win ? win.canvas : video;
+  const result = detector.detectForVideo(typeof poseContrastPicture === "function" ? poseContrastPicture(seen) : seen, ts);
   return typeof poseFocusSettle === "function" ? poseFocusSettle(result, video, win) : result;
 }
 
@@ -19790,6 +19793,137 @@ function poseFocusSettle(result, video, win) {
     _poseFocus = null; _poseFullMisses = 0;
   }
   return result;
+}
+
+/* ── WHITE ON WHITE - "it should recognise well even when the background is white and the clothes are white" (2026-12-31) ──
+   Measured on camera clips repainted as a white room with whiter clothes (head and hands kept): with the clothes 10 levels
+   (of 255) from the wall the model's points drift, at 5 it puts the knees 0.4 of a torso away or finds nobody - so the gate never
+   opened, or would have opened on points that are not the body. The picture still holds the outline; it is only faint. So for
+   such a shopper the model is handed a copy with its LOCAL contrast raised (contrast-limited histogram equalisation over
+   tiles, 360 rows, a few ms): the same clips read within 0.04-0.08 of a torso of the true points.
+   ONLY FOR SUCH A SHOPPER. The gate looks at the picture beside the body (bodyBlendsIn): twelve spots down the torso and legs,
+   each against the background at its side; six that differ by under POSE_BLEND_DIFF turn it on. The recorded clips read 0-5, the
+   repainted ones 6-12. It also comes on after POSE_CONTRAST_MISSES readings with no body at all, and goes off again if the body
+   it then finds stands out by itself. It is decided in the go-live gate only and kept for the session's turn; everyone else's
+   readings are the camera's own picture, exactly as before. The full-body rule itself is unchanged: it judges the points, whichever
+   picture they were read from. `?pose_contrast=0` is off; a TEST record logs `pose-contrast`. */
+const POSE_CONTRAST_ROWS = 360, POSE_CONTRAST_TILES = 6, POSE_CONTRAST_CLIP = 8;
+const POSE_CONTRAST_MISSES = 8;
+const POSE_BLEND_DIFF = 24, POSE_BLEND_SPOTS = 6;
+let _poseContrast = false, _poseContrastMisses = 0, _poseContrastReturns = 0;
+let _poseContrastCanvas = null, _poseBlendCanvas = null;
+
+function resetPoseContrast() { _poseContrast = false; _poseContrastMisses = 0; _poseContrastReturns = 0; }
+
+/** The picture, POSE_CONTRAST_ROWS high at most, on `canvas` (made when null). null when it cannot be read. */
+function smallPicture(source, canvas) {
+  const sw = source.videoWidth || source.naturalWidth || source.width, sh = source.videoHeight || source.naturalHeight || source.height;
+  if (!(sw > 0 && sh > 0) || typeof document === "undefined") return null;
+  const k = Math.min(1, POSE_CONTRAST_ROWS / sh), w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  const c = canvas || document.createElement("canvas");
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(source, 0, 0, w, h);
+  return { c, g, w, h, image: g.getImageData(0, 0, w, h) };
+}
+
+/** What the model looks at: the source itself, or its contrast-raised copy while _poseContrast is on. */
+function poseContrastPicture(source) {
+  if (!_poseContrast) return source;
+  try {
+    const small = smallPicture(source, _poseContrastCanvas);
+    if (!small) return source;
+    _poseContrastCanvas = small.c;
+    raiseLocalContrast(small.image.data, small.w, small.h);
+    small.g.putImageData(small.image, 0, 0);
+    return small.c;
+  } catch (_) { return source; }
+}
+
+/** Contrast-limited equalisation of the brightness, tile by tile, blended between tiles; the colours move with it. In place. */
+function raiseLocalContrast(d, w, h) {
+  const n = w * h, luma = new Uint8Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 4) luma[i] = (77 * d[j] + 150 * d[j + 1] + 29 * d[j + 2]) >> 8;
+  const ty = POSE_CONTRAST_TILES, tx = Math.max(2, Math.round(ty * w / h));
+  const map = new Float32Array(tx * ty * 256), hist = new Float32Array(256);
+  for (let b = 0; b < ty; b++) for (let a = 0; a < tx; a++) {
+    hist.fill(0);
+    const x0 = (a * w / tx) | 0, x1 = ((a + 1) * w / tx) | 0, y0 = (b * h / ty) | 0, y1 = ((b + 1) * h / ty) | 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) hist[luma[y * w + x]]++;
+    const count = Math.max(1, (x1 - x0) * (y1 - y0)), limit = POSE_CONTRAST_CLIP * count / 256;
+    let excess = 0;
+    for (let v = 0; v < 256; v++) if (hist[v] > limit) { excess += hist[v] - limit; hist[v] = limit; }
+    for (let v = 0, sum = 0; v < 256; v++) { sum += hist[v] + excess / 256; map[(b * tx + a) * 256 + v] = sum * 255 / count; }
+  }
+  for (let y = 0, i = 0, j = 0; y < h; y++) {
+    const v = Math.max(0, Math.min(ty - 1, (y + 0.5) * ty / h - 0.5)), b = v | 0, b1 = Math.min(ty - 1, b + 1), fy = v - b;
+    for (let x = 0; x < w; x++, i++, j += 4) {
+      const u = Math.max(0, Math.min(tx - 1, (x + 0.5) * tx / w - 0.5)), a = u | 0, a1 = Math.min(tx - 1, a + 1), fx = u - a, k = luma[i];
+      const to = (map[(b * tx + a) * 256 + k] * (1 - fx) + map[(b * tx + a1) * 256 + k] * fx) * (1 - fy)
+        + (map[(b1 * tx + a) * 256 + k] * (1 - fx) + map[(b1 * tx + a1) * 256 + k] * fx) * fy;
+      d[j] += to - k; d[j + 1] += to - k; d[j + 2] += to - k;   // clamped by the array
+    }
+  }
+}
+
+/* [from joint, to joint, how far along, how far out to the side in torso heights] - down one side of the body */
+const POSE_BLEND_AT = [[0, 1, 0.3, 0.55], [0, 1, 0.55, 0.6], [0, 1, 0.8, 0.65], [1, 2, 0.35, 0.6], [1, 2, 0.7, 0.5], [2, 3, 0.4, 0.45]];
+
+/** How many of twelve spots on the body are nearly the colour of the background beside them. */
+function countBlendSpots(d, w, h, L) {
+  const pt = (i) => ({ x: Number(L[i].x) * w, y: Number(L[i].y) * h });
+  const mean = (px, py) => {
+    const sum = [0, 0, 0]; let n = 0;
+    for (let y = Math.round(py) - 2; y <= Math.round(py) + 2; y++) for (let x = Math.round(px) - 2; x <= Math.round(px) + 2; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const j = (y * w + x) * 4; n++;
+      for (let c = 0; c < 3; c++) sum[c] += d[j + c];
+    }
+    return n ? sum.map((v) => v / n) : null;
+  };
+  const sides = [[11, 23, 25, 27], [12, 24, 26, 28]].map((s) => s.map(pt));
+  const torso = Math.abs(sides[0][1].y + sides[1][1].y - sides[0][0].y - sides[1][0].y) / 2;
+  const middle = (sides[0][0].x + sides[1][0].x + sides[0][1].x + sides[1][1].x) / 4;
+  let near = 0;
+  for (const s of sides) {
+    const out = s[0].x < middle ? -1 : 1;
+    for (const [a, b, along, reach] of POSE_BLEND_AT) {
+      const x = s[a].x + (s[b].x - s[a].x) * along - (a === 0 ? out * torso * 0.08 : 0), y = s[a].y + (s[b].y - s[a].y) * along;
+      const on = mean(x, y), beside = mean(x + out * torso * reach, y);
+      if (on && beside && Math.max(...on.map((v, c) => Math.abs(v - beside[c]))) < POSE_BLEND_DIFF) near++;
+    }
+  }
+  return near;
+}
+
+/** @returns {number|null} the blend spots of this frame, null when the picture cannot be read */
+function bodyBlendsIn(video, landmarks) {
+  try {
+    const small = smallPicture(video, _poseBlendCanvas);
+    if (!small) return null;
+    _poseBlendCanvas = small.c;
+    return countBlendSpots(small.image.data, small.w, small.h, landmarks);
+  } catch (_) { return null; }
+}
+
+/** After each reading of the go-live gate: should the next one look at the raised copy? */
+function settlePoseContrast(video, landmarks, blends = bodyBlendsIn) {
+  try { if (new URLSearchParams(location.search).get("pose_contrast") === "0") return; } catch (_) { /* no page: on */ }
+  const turn = (on, why, spots) => {
+    _poseContrast = on; _poseContrastMisses = 0;
+    if (typeof traceOrient === "function") traceOrient("pose-contrast", { on, why, spots });
+  };
+  if (!landmarks) {
+    if (++_poseContrastMisses >= POSE_CONTRAST_MISSES) turn(!_poseContrast, "no-body");
+    return;
+  }
+  _poseContrastMisses = 0;
+  const spots = blends(video, landmarks);
+  if (spots === null) return;
+  if (!_poseContrast) { if (spots >= POSE_BLEND_SPOTS) turn(true, "blends", spots); return; }
+  /* Found only once raised, yet the body stands out: they most likely just walked in. Twice, though, means it is needed. */
+  if (spots === 0 && _poseContrastReturns < 1) { _poseContrastReturns++; turn(false, "stands-out", spots); }
 }
 
 /* The loaded PoseLandmarker, as a memoized PROMISE - so N callers during preload share
@@ -19936,6 +20070,7 @@ async function awaitBodyPresence(isBottoms) {
       _fullBodyConfirmed = { detector, aspect: typeof _poseAspect === "number" ? _poseAspect : null };
       console.log(`[PEAR] presence gate: the whole body held in frame, confirmed after ${Date.now() - startedAt}ms`);
     } else {
+      if (typeof resetPoseContrast === "function") resetPoseContrast();   // no session: the next reader sees the camera's own picture
       console.warn(`[PEAR] presence gate: ${verdict} after ${Date.now() - startedAt}ms (missing: ${_presenceGateMiss || "?"})`);
     }
     return verdict;
@@ -20010,6 +20145,7 @@ function readFullBody(detector, video) {
     const torso = presenceFromPoseResult(result, "top");
     if (torso === null) return { miss: null, landmarks: null, result };
     const landmarks = result.landmarks[primaryPoseIndex(result.landmarks)] || null;
+    if (typeof settlePoseContrast === "function" && !_fullBodyConfirmed) settlePoseContrast(video, landmarks);
     const miss = fullBodyMiss(landmarks, video.videoWidth / video.videoHeight);
     return { miss: miss.length || torso ? miss : ["shoulders"], landmarks, result };
   } catch (e) {
